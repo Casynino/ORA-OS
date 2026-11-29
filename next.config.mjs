@@ -1,6 +1,12 @@
+import { NINO_PORTFOLIO_URL } from "./lib/creator.mjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // The old portfolio page (/nino) is retired: old links land on Nino's portfolio site instead (308, permanent).
+  async redirects() {
+    return [{ source: "/nino/:path*", destination: NINO_PORTFOLIO_URL, permanent: true }];
+  },
   experimental: {
     // Server Actions are stable in Next 15; keep body size generous for bulk requests.
     serverActions: {

@@ -4,6 +4,7 @@ import { SiteLogo } from "@/components/site/site-logo";
 import { SocialLinks } from "@/components/public/social-links";
 import { Atmosphere } from "@/components/site/motion";
 import { ORA_CONTACT } from "@/lib/constants";
+import { NINO_PORTFOLIO_URL } from "@/lib/creator.mjs";
 
 const COLS = [
   { title: "Explore", links: [["Home", "/"], ["Products", "/products"], ["Impact", "/impact"], ["Education", "/education"], ["News", "/news"]] },
@@ -69,14 +70,16 @@ export function SiteFooter() {
           {/* who made the system, worded and linked like the sign-in page: plain words, no pill or badge (owner, 2026-11-09) */}
           <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-white/55">
             <span>Pad Distribution Chain</span>
-            <Link
-              href="/nino"
-              aria-label="Pad Distribution Chain by Nino: see his work"
+            <a
+              href={NINO_PORTFOLIO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Pad Distribution Chain by Nino: see his work (opens in a new tab)"
               className="group inline-flex min-h-10 items-center gap-1 rounded-sm transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
             >
               by <span className="font-semibold text-white/80 transition-colors group-hover:text-[rgb(var(--s-pink))]">Nino</span>
               <ArrowUpRight className="size-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
-            </Link>
+            </a>
           </p>
         </div>
       </div>

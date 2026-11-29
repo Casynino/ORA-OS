@@ -8,6 +8,7 @@ import { Logo } from "@/components/brand/logo";
 import { LoginForm } from "@/components/auth/login-form";
 import { InstallButton, InstallPrompt } from "@/components/app/install-app";
 import { formatNumber } from "@/lib/utils";
+import { NINO_PORTFOLIO_URL } from "@/lib/creator.mjs";
 
 // Real ORA outreach photos, cross-fading slowly behind the brand overlay.
 const SLIDES = [
@@ -110,14 +111,16 @@ export function LoginScreen({
         </p>
         <p className="install-hide mt-1 text-[11px] text-white/40 [@media(max-height:480px)]:hidden">© {new Date().getFullYear()} ORA-Pads · Period dignity for all</p>
 
-        {/* Who made the system — one quiet line to Nino's page and work (only here, on the sign-in page): the system's name
+        {/* Who made the system — one quiet line to Nino's portfolio (casynino.com, new tab): the system's name
             ("Pad Distribution Chain", owner's words) and "by Nino", worded like the other systems' sign-in pages ("The Distribution Chain by Nino", "Sales Inventory
             System by Nino", "Sea Freight System by Nino"), plain text with no pill or badge around it (owner, 2026-11-09). */}
         <p className="install-hide mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-white/55">
           <span>Pad Distribution Chain</span>
-          <Link
-            href="/nino"
-            aria-label="Pad Distribution Chain by Nino: see his work"
+          <a
+            href={NINO_PORTFOLIO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Pad Distribution Chain by Nino: see his work (opens in a new tab)"
             className="group inline-flex min-h-10 items-center gap-1 rounded-sm transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
           >
             by <span className="font-semibold text-white/80 transition-colors group-hover:text-primary">Nino</span>
@@ -125,7 +128,7 @@ export function LoginScreen({
               className="size-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
               aria-hidden="true"
             />
-          </Link>
+          </a>
         </p>
       </div>
 
