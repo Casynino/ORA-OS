@@ -59,7 +59,7 @@ export function TodayMoney({ a }: { a: AdminAnalysis }) {
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Today&apos;s money</h2>
           <p className="text-xs text-muted-foreground/80">Collected, banked and sold since midnight</p>
         </div>
-        {cmp && (
+        {cmp && t.moneyIn > 0 && (
           <span
             title={`Average of the ${cmp.days} days with collections in the last fortnight, today not counted. Today is still running, so it is a part-day against whole ones.`}
             className={cn("cursor-help rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums", cmp.pct >= 0 ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive")}
