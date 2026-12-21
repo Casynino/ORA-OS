@@ -1,25 +1,15 @@
-import Link from "next/link";
-import {
-  ShoppingCart,
-  PlusCircle,
-  UserPlus,
-  Contact,
-  Package,
-  Receipt,
-  MapPin,
-  CreditCard,
-  ClipboardList,
-  ArrowRight,
-  type LucideIcon,
-} from "lucide-react";
+import { ShoppingCart, PlusCircle, UserPlus, Contact, Package, Receipt, MapPin } from "lucide-react";
 import { requireRole } from "@/lib/rbac";
 import { getRepOverview } from "@/lib/services/field";
-import { StatCard } from "@/components/ui/stat-card";
-import { DonutChart } from "@/components/ui/charts";
+import { getRepAnalysis } from "@/lib/services/rep-analysis";
 import { DashboardHero } from "@/components/ui/dashboard-hero";
 import { ActionPills, type ActionPill } from "@/components/ui/action-pills";
-import { Reveal } from "@/components/ui/reveal";
-import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+import { AttentionCenter, type AttnItem } from "@/components/admin/attention-center";
+import {
+  CollectLists, CreditToCollect, MySales, RecentSales, RepDaily, RepMonth, StockAndProducts, Targets, TodaySales,
+  type TargetRow,
+} from "@/components/rep/home-sections";
+import { formatNumber } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -34,20 +24,18 @@ const ACTIONS: ActionPill[] = [
   { href: "/rep/reports", label: "Daily report", short: "Report", icon: MapPin, tone: "brand" },
 ];
 
-/** Compact TSh (keeps big money readable inside small spaces like the donut centre). */
-const compactTsh = (v: number) =>
-  v >= 1_000_000
-    ? `TSh ${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1)}M`
-    : v >= 1_000
-      ? `TSh ${Math.round(v / 1_000)}K`
-      : `TSh ${formatNumber(v)}`;
-
+/**
+ * The sales rep's home, in the CEO home's arrangement (Nino, 21 Dec 2026): what
+ * needs doing, the credit to collect, today, the month, the charts and the
+ * stock they carry. Only the rep's own work: no company totals, no other reps,
+ * no warehouse quantities, no cost or profit.
+ */
 export default async function RepOverviewPage() {
   const me = await requireRole("SALES_REP");
-  const d = await getRepOverview(me.id);
+  const [d, a] = await Promise.all([getRepOverview(me.id), getRepAnalysis(me.id)]);
   const t = d.target;
 
-  const targets = t
+  const targets: TargetRow[] = t
     ? [
         { label: "Sales", done: d.salesMonth, goal: t.salesTarget, money: true },
         { label: "Units", done: d.unitsMonth, goal: t.unitsTarget, money: false },
@@ -55,150 +43,64 @@ export default async function RepOverviewPage() {
         { label: "Credit recovered", done: d.creditCollectedMonth, goal: t.creditRecoveryTarget, money: true },
       ].filter((x) => x.goal > 0)
     : [];
+  const salesTargetPct = t && t.salesTarget > 0 ? (d.salesMonth / t.salesTarget) * 100 : null;
 
-  // At-a-glance = operational counts only (money lives in the hero, so nothing overflows).
-  const summary = [
-    { label: "My current stock", value: `${formatNumber(d.stockInHand)} pcs`, icon: Package, accent: "info" as const, href: "/rep/stock" },
-    { label: "My customers", value: formatNumber(d.customersCount), icon: Contact, accent: "primary" as const, href: "/rep/customers" },
-    { label: "Pending stock requests", value: formatNumber(d.pendingStockRequests), icon: ClipboardList, accent: (d.pendingStockRequests > 0 ? "warning" : "success") as "warning" | "success", href: "/rep/stock/requests" },
-    { label: "Pending collections", value: formatNumber(d.openCreditCount), icon: CreditCard, accent: (d.openCreditCount > 0 ? "warning" : "success") as "warning" | "success", href: "/rep/collections" },
-  ];
+  const pl = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+  const low = a.stock.filter((s) => s.low);
+  const o = a.owed;
 
-  // Sales mix donut — cash vs credit this month.
-  const mix = [
-    { label: "Cash sales", value: d.cashSalesMonth, color: "hsl(var(--success))" },
-    { label: "Credit sales", value: d.creditSalesMonth, color: "hsl(var(--warning))" },
-  ].filter((s) => s.value > 0);
-  const cashShare = d.salesMonth > 0 ? Math.round((d.cashSalesMonth / d.salesMonth) * 100) : 0;
+  // ── Needs your attention: one quiet line per thing waiting on the rep ──
+  const attnItems: AttnItem[] = [];
+  if (o.overdueCount > 0)
+    attnItems.push({ key: "overdue", category: "overdue", iconKey: "overdue", tone: "danger", label: pl(o.overdueCount, "late credit sale", "late credit sales"), hint: "visit these customers first, the oldest are hardest to collect", amount: o.overdueTotal, href: "/rep/collections" });
+  if (a.waiting.count > 0)
+    attnItems.push({ key: "waiting", category: "signoff", iconKey: "cash", tone: "info", label: `${pl(a.waiting.count, "sale", "sales")} waiting for Finance`, hint: "Finance has not confirmed these yet; hand over the cash if you hold it", amount: a.waiting.amount, href: "/rep/sales" });
+  if (d.pendingStockRequests > 0)
+    attnItems.push({ key: "requests", category: "funds", iconKey: "stock", tone: "info", label: `${pl(d.pendingStockRequests, "stock request", "stock requests")} waiting`, hint: "the warehouse has not issued these yet", amount: null, href: "/rep/stock/requests" });
+  if (o.dueThisWeek > 0)
+    attnItems.push({ key: "dueSoon", category: "dueSoon", iconKey: "dueSoon", tone: "warning", label: "Due in the next 7 days", hint: "remind these customers before the date", amount: o.dueThisWeek, href: "/rep/collections" });
+  if (low.length > 0)
+    attnItems.push({ key: "stock", category: "stock", iconKey: "stock", tone: "warning", label: `${pl(low.length, "product", "products")} running low`, hint: `less than a carton left: ${low.map((s) => s.name).join(", ")}`, amount: null, href: "/rep/stock/request" });
 
   const firstName = me.name?.split(" ")[0] ?? "Rep";
 
   return (
     <div className="space-y-6">
-      {/* ── Hero — shared premium banner ── */}
-      <DashboardHero
-        name={firstName}
-        role="Sales Rep"
-        picture="blue"
-        stats={[
-          { label: "Today so far", value: formatCurrency(d.salesToday), sub: "sales recorded today" },
-          { label: "Sales this month", value: formatCurrency(d.salesMonth), sub: "your running total" },
-          {
-            label: "Credit to collect",
-            value: formatCurrency(d.creditOutstanding),
-            sub: d.overdueCount > 0 ? `${d.openCreditCount} open · ${d.overdueCount} overdue` : `${d.openCreditCount} open · none overdue`,
-          },
-          { label: "Stock on hand", value: `${formatNumber(d.stockInHand)} pcs`, sub: "ready to sell" },
-        ]}
-      />
+      {/* ── 1 · Welcome banner (no numbers — they live below) ── */}
+      <DashboardHero name={firstName} role="Sales Rep" picture="blue" />
 
-      {/* Shortcuts — the small row under the banner */}
+      {/* ── 2 · Shortcuts ── */}
       <ActionPills items={ACTIONS} />
 
-      {/* Quick summary — operational counts */}
-      <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          At a glance
-        </h2>
-        <div className="kpi-grid-2">
-          {summary.map((s, i) => (
-            <Reveal key={s.label} delay={i * 0.03}>
-              {s.href ? (
-                <Link href={s.href} className="block transition-transform hover:-translate-y-0.5">
-                  <StatCard label={s.label} value={s.value} icon={s.icon} accent={s.accent} />
-                </Link>
-              ) : (
-                <StatCard label={s.label} value={s.value} icon={s.icon} accent={s.accent} />
-              )}
-            </Reveal>
-          ))}
-        </div>
-      </section>
+      {/* ── 3 · Needs your attention — one quiet box, one line per item ── */}
+      <AttentionCenter items={attnItems} />
 
-      {/* Sales performance — cash vs credit donut + credit to collect */}
-      <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Sales performance · this month
-        </h2>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">Sales mix</span>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Cash vs credit
-              </span>
-            </div>
-            {mix.length > 0 ? (
-              <div className="mt-5">
-                <DonutChart
-                  segments={mix}
-                  centerLabel={`${cashShare}% cash`}
-                  centervalue={<span className="text-base sm:text-lg">{compactTsh(d.salesMonth)}</span>}
-                  formatValue={(v) => formatCurrency(v)}
-                />
-              </div>
-            ) : (
-              <p className="py-12 text-center text-sm text-muted-foreground">No sales recorded yet this month.</p>
-            )}
-          </div>
+      {/* ── 4 · The money to collect ── */}
+      <CreditToCollect a={a} />
 
-          <Link
-            href="/rep/collections"
-            className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-soft transition-transform hover:-translate-y-0.5 hover:border-primary/40"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm text-muted-foreground">Credit still to collect</span>
-              <CreditCard className={cn("size-4", d.creditOutstanding > 0 ? "text-warning" : "text-success")} />
-            </div>
-            <div className="kpi-value mt-2"><p className="kpi-num font-display font-bold">{formatCurrency(d.creditOutstanding)}</p></div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {d.openCreditCount} open · {d.overdueCount > 0 ? `${d.overdueCount} overdue — chase now` : "none overdue"}
-            </p>
-            <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-primary">
-              Go to collections <ArrowRight className="size-4" />
-            </span>
-          </Link>
-        </div>
-      </section>
+      {/* ── 5 · Today — six small cards ── */}
+      <TodaySales a={a} stockInHand={d.stockInHand} samplesInHand={d.samplesInHand} />
 
-      {/* Monthly targets */}
-      {targets.length > 0 && (
-        <Reveal>
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">Monthly targets</h2>
-              <Link href="/rep/targets" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-                Details <ArrowRight className="size-4" />
-              </Link>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {targets.map((x) => {
-                const pct = Math.min(100, Math.round((x.done / x.goal) * 100));
-                return (
-                  <div key={x.label}>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">{x.label}</span>
-                      <span className="font-semibold">
-                        {x.money ? formatCurrency(x.done) : formatNumber(x.done)}
-                        <span className="text-muted-foreground">
-                          {" / "}
-                          {x.money ? formatCurrency(x.goal) : formatNumber(x.goal)}
-                        </span>
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className={cn("h-full rounded-full", pct >= 100 ? "bg-success" : "bg-primary")}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </Reveal>
-      )}
+      {/* ── 6 · This month against last ── */}
+      <RepMonth a={a} customersTotal={d.customersCount} />
+
+      {/* ── 7 · Targets ── */}
+      <Targets rows={targets} />
+
+      {/* ── 8 · Twelve months + my month in numbers ── */}
+      <MySales a={a} customersTotal={d.customersCount} salesTargetPct={salesTargetPct} />
+
+      {/* ── 9 · Who to collect from ── */}
+      <CollectLists a={a} />
+
+      {/* ── 10 · The last 30 days ── */}
+      <RepDaily a={a} />
+
+      {/* ── 11 · My stock + my best products ── */}
+      <StockAndProducts a={a} />
+
+      {/* ── 12 · My recent sales ── */}
+      <RecentSales sales={d.recentSales} />
     </div>
   );
 }

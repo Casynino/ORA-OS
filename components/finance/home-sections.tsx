@@ -7,7 +7,7 @@ import type { AdminAnalysis } from "@/lib/services/admin-analysis";
 import type { CollectionsIntelligence, CollectionRow } from "@/lib/services/intelligence";
 import type { LedgerEntry } from "@/lib/services/finance";
 import { LineChart } from "@/components/admin/home-charts";
-import { HOME_COLORS, Empty, MonthCard, Panel, Ratio, SectionHeading, Tile } from "@/components/admin/home-sections";
+import { HOME_COLORS, Empty, MonthCard, Panel, Ratio, RingCard, SectionHeading, Tile } from "@/components/admin/home-sections";
 import { cn, formatCurrency, formatNumber, timeAgo } from "@/lib/utils";
 
 // Finance's home (/finance), in the same arrangement as the CEO's: what is waiting,
@@ -28,60 +28,24 @@ export function CashInHand({
   lastDeposit: { total: number; date: Date } | null;
   fund: number;
 }) {
-  const today = Math.max(0, cash.today);
-  const week = Math.max(0, cash.week - cash.today);
-  const older = Math.max(0, cash.total - cash.week);
-  const parts = [
-    { key: "today", label: "Received today", value: today, color: "hsl(var(--success))" },
-    { key: "week", label: "Earlier this week", value: week, color: BANKED },
-    { key: "older", label: "Older · bank these first", value: older, color: "hsl(var(--warning))" },
-  ];
-  const bar = cash.total || 1;
-
   return (
-    <Link href="/finance/cash" className="glass-card group block rounded-2xl p-4 transition-colors hover:border-primary/30 sm:p-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-center lg:gap-8">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Cash in hand <ChevronRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-          </p>
-          <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight">{formatCurrency(cash.total)}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {cash.total > 0
-              ? `${formatNumber(cash.count)} cash ${cash.count === 1 ? "payment" : "payments"} received, not yet banked`
-              : "Everything received in cash has been banked"}
-          </p>
-        </div>
-        <div className="min-w-0">
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
-            {parts.filter((p) => p.value > 0).map((p) => (
-              <div key={p.key} style={{ width: `${(p.value / bar) * 100}%`, background: p.color }} title={`${p.label}: ${formatCurrency(p.value)}`} />
-            ))}
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-y-2">
-            {parts.map((p) => (
-              <div key={p.key} className="flex min-w-0 items-center gap-2.5">
-                <span className="size-2 shrink-0 rounded-full" style={{ background: p.color }} />
-                <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{p.label}</span>
-                <span className={cn("shrink-0 text-[13px] font-semibold tabular-nums", p.key === "older" && p.value > 0 && "text-warning")}>{formatCurrency(p.value)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 divide-y divide-border/60 rounded-xl bg-muted/50 px-3">
-            {[
-              { label: "Banked this month", value: formatCurrency(bankedMonth) },
-              { label: "Last deposit", value: lastDeposit ? `${formatCurrency(lastDeposit.total)} · ${timeAgo(lastDeposit.date)}` : "none yet" },
-              { label: "Operational Fund left", value: formatCurrency(fund) },
-            ].map((f) => (
-              <div key={f.label} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 truncate text-[12px] text-muted-foreground">{f.label}</span>
-                <span className="shrink-0 text-[13px] font-semibold tabular-nums">{f.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Link>
+    <RingCard
+      href="/finance/cash"
+      title="Cash in hand"
+      value={formatCurrency(cash.total)}
+      sub={cash.total > 0 ? "received in cash, not yet banked" : "Everything received in cash has been banked"}
+      center={{ value: formatNumber(cash.count), label: cash.count === 1 ? "payment to bank" : "payments to bank" }}
+      parts={[
+        { key: "today", label: "Received today", value: Math.max(0, cash.today), color: "hsl(var(--success))" },
+        { key: "week", label: "Earlier this week", value: Math.max(0, cash.week - cash.today), color: BANKED },
+        { key: "older", label: "Older · bank these first", value: Math.max(0, cash.total - cash.week), color: "hsl(var(--warning))", tone: cash.total - cash.week > 0 ? "text-warning" : undefined },
+      ]}
+      facts={[
+        { label: "Banked this month", value: formatCurrency(bankedMonth) },
+        { label: lastDeposit ? `Last deposit · ${timeAgo(lastDeposit.date)}` : "Last deposit", value: lastDeposit ? formatCurrency(lastDeposit.total) : "none yet" },
+        { label: "Operational Fund left", value: formatCurrency(fund) },
+      ]}
+    />
   );
 }
 

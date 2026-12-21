@@ -25,19 +25,19 @@ import type { ExpenseCategory } from "@prisma/client";
 
 const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
 
-function eatParts(now: Date) {
+export function eatParts(now: Date) {
   const e = new Date(now.getTime() + EAT_OFFSET_MS);
   return { y: e.getUTCFullYear(), m: e.getUTCMonth(), d: e.getUTCDate(), dow: e.getUTCDay() };
 }
 /** UTC instant of Tanzania midnight on y/m/d (month may overflow either way). */
-const eatMidnight = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d) - EAT_OFFSET_MS);
+export const eatMidnight = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d) - EAT_OFFSET_MS);
 /** "YYYY-MM-DD" of a calendar date (no time zone maths — the parts are already EAT). */
-const dayKey = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
-const monthKey = (y: number, m: number) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
-const monthLabel = (y: number, m: number, style: "short" | "long" = "short") =>
+export const dayKey = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+export const monthKey = (y: number, m: number) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+export const monthLabel = (y: number, m: number, style: "short" | "long" = "short") =>
   new Date(Date.UTC(y, m, 1)).toLocaleString("en-GB", { month: style, timeZone: "UTC" });
 /** UTC instant as text Postgres reads as a plain timestamp. */
-const pgTs = (d: Date) => d.toISOString().slice(0, 23).replace("T", " ");
+export const pgTs = (d: Date) => d.toISOString().slice(0, 23).replace("T", " ");
 
 export type PeriodFigures = {
   revenue: number;
@@ -110,7 +110,7 @@ const emptyPeriod = (): PeriodFigures => ({
 });
 
 /** Growth as a percentage — null from a zero base, or from a loss (a percentage of a negative is not an answer). */
-function growthPct(now: number, before: number): number | null {
+export function growthPct(now: number, before: number): number | null {
   if (before <= 0) return null;
   return ((now - before) / before) * 100;
 }

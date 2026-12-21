@@ -71,6 +71,110 @@ export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="px-4 py-10 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+// ── A money card with a ring: the total, the ring of its parts, the parts ────
+// Three fixed columns on a computer (total · ring · list) so every figure sits
+// next to its own label, however wide the screen (Nino, 21 Dec 2026).
+
+export type RingPart = { key: string; label: string; value: number; color: string; icon?: LucideIcon; tone?: string };
+
+function Ring({ parts, center, sub }: { parts: RingPart[]; center: string; sub: string }) {
+  const total = parts.reduce((n, p) => n + Math.max(0, p.value), 0);
+  const size = 136;
+  const th = 15;
+  const rad = (size - th) / 2;
+  const circ = 2 * Math.PI * rad;
+  const shown = parts.filter((p) => p.value > 0);
+  let off = 0;
+  return (
+    <div className="relative size-[108px] shrink-0 sm:size-[136px]">
+      <svg viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={rad} fill="none" stroke="hsl(var(--muted))" strokeWidth={th} />
+        {total > 0 &&
+          shown.map((p) => {
+            const len = (p.value / total) * circ;
+            const gap = shown.length > 1 ? 2 : 0;
+            const el = (
+              <circle key={p.key} cx={size / 2} cy={size / 2} r={rad} fill="none" stroke={p.color} strokeWidth={th}
+                strokeDasharray={`${Math.max(0, len - gap)} ${circ - Math.max(0, len - gap)}`} strokeDashoffset={-off}>
+                <title>{`${p.label}: ${formatCurrency(p.value)}`}</title>
+              </circle>
+            );
+            off += len;
+            return el;
+          })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+        <span className="font-display text-lg font-bold leading-none tabular-nums sm:text-xl">{center}</span>
+        <span className="mt-1 text-[10px] leading-tight text-muted-foreground">{sub}</span>
+      </div>
+    </div>
+  );
+}
+
+export function RingCard({
+  href, title, value, valueTone, sub, center, parts, facts,
+}: {
+  href: string;
+  title: string;
+  value: string;
+  valueTone?: string;
+  sub: string;
+  center: { value: string; label: string };
+  parts: RingPart[];
+  facts?: { label: string; value: string; tone?: string }[];
+}) {
+  const total = parts.reduce((n, p) => n + Math.max(0, p.value), 0);
+  return (
+    <Link href={href} className="glass-card group block rounded-2xl p-4 transition-colors hover:border-primary/30 sm:p-5">
+      {/* Phone: total, then ring + list side by side, then the small facts.
+          Computer: total and facts on the left, ring and list on the right. */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] xl:gap-x-10 xl:gap-y-3">
+        <div className="min-w-0 xl:col-start-1 xl:row-start-1 xl:self-end">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {title} <ChevronRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+          </p>
+          <p className={cn("mt-1 font-display text-[28px] font-bold leading-tight tabular-nums tracking-tight sm:text-3xl", valueTone)}>{value}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>
+        </div>
+
+        <div className="flex min-w-0 items-center gap-4 sm:gap-6 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          <Ring parts={parts} center={center.value} sub={center.label} />
+          <div className="min-w-0 max-w-md flex-1 space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-border/60">
+            {parts.map((p) => (
+              <div key={p.key} className="flex items-center gap-2.5 sm:py-2">
+                {p.icon ? (
+                  <span className="hidden size-7 shrink-0 place-items-center rounded-lg bg-muted/70 sm:grid">
+                    <p.icon className="size-3.5" style={{ color: p.color }} />
+                  </span>
+                ) : null}
+                <span className={cn("size-2.5 shrink-0 rounded-full", p.icon && "sm:hidden")} style={{ background: p.color }} />
+                <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                  <p className="truncate text-[12px] text-muted-foreground sm:flex-1 sm:text-[13px]">{p.label}</p>
+                  <p className={cn("text-[13px] font-semibold tabular-nums sm:shrink-0", p.value < 0 && "text-destructive", p.tone)}>{formatCurrency(p.value)}</p>
+                </div>
+                <span className="hidden w-9 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground sm:block">
+                  {p.value > 0 && total > 0 ? `${Math.round((p.value / total) * 100)}%` : "—"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {facts && facts.length > 0 && (
+          <div className="divide-y divide-border/60 rounded-xl bg-muted/50 px-3 sm:grid sm:grid-cols-3 sm:gap-2 sm:divide-y-0 sm:bg-transparent sm:px-0 xl:col-start-1 xl:row-start-2 xl:self-start">
+            {facts.map((f) => (
+              <div key={f.label} className="flex min-w-0 items-center justify-between gap-3 py-2 sm:block sm:rounded-xl sm:bg-muted/50 sm:px-3">
+                <p className="min-w-0 truncate text-[11px] text-muted-foreground">{f.label}</p>
+                <p className={cn("shrink-0 text-[13px] font-semibold tabular-nums sm:mt-0.5", f.tone)}>{f.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 // ── Money available — the total, then where it sits ─────────────────────────
 
 const ACCOUNT_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
@@ -87,43 +191,20 @@ export function AccountsCard({
 }) {
   const linked = accounts.reduce((n, a) => n + a.balance, 0);
   const rest = total - linked; // money older than account tracking, or not linked to one
-  const rows = [
-    ...accounts.map((a) => ({ key: a.id, name: a.name, value: a.balance, ...(ACCOUNT_LOOK[a.type] ?? { icon: Wallet, color: "hsl(var(--muted-foreground))" }) })),
-    ...(Math.abs(rest) >= 1 ? [{ key: "rest", name: "Not linked to an account", value: rest, icon: Wallet, color: "hsl(var(--muted-foreground) / 0.5)" }] : []),
+  const parts: RingPart[] = [
+    ...accounts.map((a) => ({ key: a.id, label: a.name, value: a.balance, ...(ACCOUNT_LOOK[a.type] ?? { icon: Wallet, color: "hsl(var(--muted-foreground))" }) })),
+    ...(Math.abs(rest) >= 1 ? [{ key: "rest", label: "Not linked to an account", value: rest, icon: Wallet, color: "hsl(var(--muted-foreground) / 0.5)" }] : []),
   ];
-  const barTotal = rows.reduce((n, r) => n + Math.max(0, r.value), 0) || 1;
-
   return (
-    <Link href="/admin/finance/accounts" className="glass-card group block rounded-2xl p-4 transition-colors hover:border-primary/30 sm:p-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-center lg:gap-8">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Money available <ChevronRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-          </p>
-          <p className={cn("mt-1 font-display text-3xl font-bold tabular-nums tracking-tight", total < 0 && "text-destructive")}>{formatCurrency(total)}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">everything in minus everything out · {accounts.length} {accounts.length === 1 ? "account" : "accounts"}</p>
-        </div>
-        <div className="min-w-0">
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
-            {rows.filter((r) => r.value > 0).map((r) => (
-              <div key={r.key} style={{ width: `${(r.value / barTotal) * 100}%`, background: r.color }} title={`${r.name}: ${formatCurrency(r.value)}`} />
-            ))}
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-y-2">
-            {rows.map((r) => (
-              <div key={r.key} className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted/70">
-                  <r.icon className="size-3.5" style={{ color: r.color }} />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{r.name}</span>
-                <span className={cn("shrink-0 text-[13px] font-semibold tabular-nums", r.value < 0 && "text-destructive")}>{formatCurrency(r.value)}</span>
-                <span className="w-9 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{r.value > 0 ? `${Math.round((r.value / barTotal) * 100)}%` : "—"}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Link>
+    <RingCard
+      href="/admin/finance/accounts"
+      title="Money available"
+      value={formatCurrency(total)}
+      valueTone={total < 0 ? "text-destructive" : undefined}
+      sub="everything in minus everything out"
+      center={{ value: String(accounts.length), label: accounts.length === 1 ? "account" : "accounts" }}
+      parts={parts}
+    />
   );
 }
 
