@@ -129,7 +129,7 @@ export function RingCard({
       {/* Phone: total, then ring + list side by side, then the small facts.
           Computer: total and facts on the left, ring and list on the right. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] xl:gap-x-10 xl:gap-y-3">
-        <div className="min-w-0 xl:col-start-1 xl:row-start-1 xl:self-end">
+        <div className={cn("min-w-0 xl:col-start-1 xl:row-start-1", facts?.length ? "xl:self-end" : "xl:row-span-2 xl:self-center")}>
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             {title} <ChevronRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
           </p>
@@ -161,14 +161,14 @@ export function RingCard({
         </div>
 
         {facts && facts.length > 0 && (
-          <div className="divide-y divide-border/60 rounded-xl bg-muted/50 px-3 sm:grid sm:grid-cols-3 sm:gap-2 sm:divide-y-0 sm:bg-transparent sm:px-0 xl:col-start-1 xl:row-start-2 xl:self-start">
+          <dl className="flex flex-col gap-1.5 border-t border-border/60 pt-3 sm:flex-row sm:flex-wrap sm:gap-x-8 xl:col-start-1 xl:row-start-2 xl:self-start xl:border-0 xl:pt-0">
             {facts.map((f) => (
-              <div key={f.label} className="flex min-w-0 items-center justify-between gap-3 py-2 sm:block sm:rounded-xl sm:bg-muted/50 sm:px-3">
-                <p className="min-w-0 truncate text-[11px] text-muted-foreground">{f.label}</p>
-                <p className={cn("shrink-0 text-[13px] font-semibold tabular-nums sm:mt-0.5", f.tone)}>{f.value}</p>
+              <div key={f.label} className="flex min-w-0 items-baseline justify-between gap-3 sm:justify-start">
+                <dt className="truncate text-[12px] text-muted-foreground">{f.label}</dt>
+                <dd className={cn("shrink-0 text-[13px] font-semibold tabular-nums", f.tone)}>{f.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         )}
       </div>
     </Link>

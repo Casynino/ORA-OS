@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import type { RepAnalysis, OwedRow } from "@/lib/services/rep-analysis";
 import { LineChart } from "@/components/admin/home-charts";
-import { HOME_COLORS, Empty, MonthCard, Panel, Ratio, RingCard, SectionHeading, Tile } from "@/components/admin/home-sections";
+import { HOME_COLORS, Empty, MonthCard, Panel, RingCard, SectionHeading, Tile } from "@/components/admin/home-sections";
 import { productMeta } from "@/lib/product-meta";
 import { cn, formatCurrency, formatNumber, timeAgo } from "@/lib/utils";
 
@@ -34,20 +34,9 @@ export function CreditToCollect({ a }: { a: RepAnalysis }) {
       href="/rep/collections"
       title="Credit to collect"
       value={formatCurrency(o.total)}
-      sub={
-        o.total > 0
-          ? o.overdueCount > 0
-            ? `${formatCurrency(o.overdueTotal)} of it is late`
-            : "none of it is late"
-          : "Your customers owe nothing right now"
-      }
+      sub={o.total > 0 ? "what your customers owe you" : "Your customers owe nothing right now"}
       center={{ value: formatNumber(balances), label: balances === 1 ? "sale to collect" : "sales to collect" }}
       parts={o.aging.map((b) => ({ key: b.key, label: b.label, value: b.value, color: AGE_COLOR[b.key] }))}
-      facts={[
-        { label: "Collected this month", value: formatCurrency(a.month.collected), tone: "text-success" },
-        { label: "Due in 7 days", value: formatCurrency(o.dueThisWeek) },
-        { label: a.waiting.count > 0 ? `Waiting for Finance · ${formatNumber(a.waiting.count)}` : "Waiting for Finance", value: a.waiting.count > 0 ? formatCurrency(a.waiting.amount) : "none" },
-      ]}
     />
   );
 }
@@ -64,7 +53,7 @@ export function TodaySales({ a, stockInHand, samplesInHand }: { a: RepAnalysis; 
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Today</h2>
           <p className="text-xs text-muted-foreground/80">Your sales and collections since midnight</p>
         </div>
-        {cmp && (
+        {cmp && t.sales > 0 && (
           <span
             title={`Average of the ${cmp.days} days you sold in the last fortnight, today not counted. Today is still running.`}
             className={cn("cursor-help rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums", cmp.pct >= 0 ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive")}
@@ -106,15 +95,14 @@ export function RepMonth({ a, customersTotal }: { a: RepAnalysis; customersTotal
   );
 }
 
-// ── Monthly targets ──────────────────────────────────────────────────────────
+// ── My sales, 12 months, with this month's targets beside it ─────────────────
 
 export type TargetRow = { label: string; done: number; goal: number; money: boolean };
 
-export function Targets({ rows }: { rows: TargetRow[] }) {
-  if (!rows.length) return null;
+function Targets({ rows }: { rows: TargetRow[] }) {
   return (
     <Panel title="Monthly targets" sub="Set by the office for this month" right={<Link href="/rep/targets" className="text-xs font-medium text-primary hover:underline">Details →</Link>}>
-      <div className="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2">
+      <div className="space-y-4 p-4">
         {rows.map((x) => {
           const pct = Math.min(100, Math.round((x.done / x.goal) * 100));
           return (
@@ -137,40 +125,32 @@ export function Targets({ rows }: { rows: TargetRow[] }) {
   );
 }
 
-// ── My sales, 12 months + my month in numbers ────────────────────────────────
-
-export function MySales({ a, customersTotal, salesTargetPct }: { a: RepAnalysis; customersTotal: number; salesTargetPct: number | null }) {
-  const mo = a.month;
+export function MySales({ a, targets }: { a: RepAnalysis; targets: TargetRow[] }) {
   const any = a.months.some((x) => x.sales || x.collected);
-  const o = a.owed;
+  const chart = (
+    <Panel title="My sales and collections" sub="The last twelve months · TSh">
+      <div className="px-3 pb-3 pt-3">
+        {any ? (
+          <LineChart
+            data={a.months.map((x) => ({ label: x.label, sales: x.sales, cash: x.cash, collected: x.collected }))}
+            series={[
+              { key: "sales", name: "Sales", color: HOME_COLORS.revenue },
+              { key: "cash", name: "Cash sales", color: CASH },
+              { key: "collected", name: "Credit collected", color: COLLECTED },
+            ]}
+            height={250}
+          />
+        ) : (
+          <Empty>No sales in the last twelve months yet.</Empty>
+        )}
+      </div>
+    </Panel>
+  );
+  if (!targets.length) return chart;
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-      <Panel title="My sales and collections" sub="The last twelve months · TSh">
-        <div className="px-3 pb-3 pt-3">
-          {any ? (
-            <LineChart
-              data={a.months.map((x) => ({ label: x.label, sales: x.sales, cash: x.cash, collected: x.collected }))}
-              series={[
-                { key: "sales", name: "Sales", color: HOME_COLORS.revenue },
-                { key: "cash", name: "Cash sales", color: CASH },
-                { key: "collected", name: "Credit collected", color: COLLECTED },
-              ]}
-              height={250}
-            />
-          ) : (
-            <Empty>No sales in the last twelve months yet.</Empty>
-          )}
-        </div>
-      </Panel>
-      <Panel title="My month in numbers" sub={`${mo.label}, read against ${a.lastMonth.label}`}>
-        <div className="px-4 py-1">
-          {salesTargetPct != null && <Ratio label="Sales target reached" value={salesTargetPct} bands="high" hint="This month's sales against the target the office set" />}
-          <Ratio label="Sales growth" value={a.growth.sales} bands="up" hint={`Against all of ${a.lastMonth.label}`} />
-          <Ratio label="Sold for cash" value={mo.sales > 0 ? (mo.cash / mo.sales) * 100 : null} bands="high" hint="Share of this month's sales paid on the spot" />
-          <Ratio label="Customers who bought" value={customersTotal > 0 ? (a.customersBoughtMonth / customersTotal) * 100 : null} bands="high" hint="Your customers who bought at least once this month" />
-          <Ratio label="Late share of my credit" value={o.total > 0 ? (o.overdueTotal / o.total) * 100 : null} bands="down" hint="How much of what your customers owe is past its due date" />
-        </div>
-      </Panel>
+      {chart}
+      <Targets rows={targets} />
     </div>
   );
 }

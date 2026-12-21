@@ -6,7 +6,7 @@ import { DashboardHero } from "@/components/ui/dashboard-hero";
 import { ActionPills, type ActionPill } from "@/components/ui/action-pills";
 import { AttentionCenter, type AttnItem } from "@/components/admin/attention-center";
 import {
-  CollectLists, CreditToCollect, MySales, RecentSales, RepDaily, RepMonth, StockAndProducts, Targets, TodaySales,
+  CollectLists, CreditToCollect, MySales, RecentSales, RepDaily, RepMonth, StockAndProducts, TodaySales,
   type TargetRow,
 } from "@/components/rep/home-sections";
 import { formatNumber } from "@/lib/utils";
@@ -43,7 +43,6 @@ export default async function RepOverviewPage() {
         { label: "Credit recovered", done: d.creditCollectedMonth, goal: t.creditRecoveryTarget, money: true },
       ].filter((x) => x.goal > 0)
     : [];
-  const salesTargetPct = t && t.salesTarget > 0 ? (d.salesMonth / t.salesTarget) * 100 : null;
 
   const pl = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
   const low = a.stock.filter((s) => s.low);
@@ -84,22 +83,19 @@ export default async function RepOverviewPage() {
       {/* ── 6 · This month against last ── */}
       <RepMonth a={a} customersTotal={d.customersCount} />
 
-      {/* ── 7 · Targets ── */}
-      <Targets rows={targets} />
+      {/* ── 7 · Twelve months, with this month's targets beside it ── */}
+      <MySales a={a} targets={targets} />
 
-      {/* ── 8 · Twelve months + my month in numbers ── */}
-      <MySales a={a} customersTotal={d.customersCount} salesTargetPct={salesTargetPct} />
-
-      {/* ── 9 · Who to collect from ── */}
+      {/* ── 8 · Who to collect from ── */}
       <CollectLists a={a} />
 
-      {/* ── 10 · The last 30 days ── */}
+      {/* ── 9 · The last 30 days ── */}
       <RepDaily a={a} />
 
-      {/* ── 11 · My stock + my best products ── */}
+      {/* ── 10 · My stock + my best products ── */}
       <StockAndProducts a={a} />
 
-      {/* ── 12 · My recent sales ── */}
+      {/* ── 11 · My recent sales ── */}
       <RecentSales sales={d.recentSales} />
     </div>
   );

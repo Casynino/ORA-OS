@@ -118,7 +118,6 @@ export default async function FinanceDashboardPage() {
       {/* ── 4 · The cash Finance is holding ── */}
       <CashInHand
         cash={cash.onHand}
-        bankedMonth={analysis.month.banked}
         lastDeposit={lastDeposit ? { total: lastDeposit.total, date: lastDeposit.depositDate } : null}
         fund={opFund.balance}
       />

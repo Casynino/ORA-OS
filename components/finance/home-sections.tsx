@@ -21,10 +21,9 @@ const BANKED = "hsl(var(--info))";
 // ── Cash in hand — received, not yet taken to the bank ───────────────────────
 
 export function CashInHand({
-  cash, bankedMonth, lastDeposit, fund,
+  cash, lastDeposit, fund,
 }: {
   cash: { total: number; today: number; week: number; count: number };
-  bankedMonth: number;
   lastDeposit: { total: number; date: Date } | null;
   fund: number;
 }) {
@@ -41,7 +40,6 @@ export function CashInHand({
         { key: "older", label: "Older · bank these first", value: Math.max(0, cash.total - cash.week), color: "hsl(var(--warning))", tone: cash.total - cash.week > 0 ? "text-warning" : undefined },
       ]}
       facts={[
-        { label: "Banked this month", value: formatCurrency(bankedMonth) },
         { label: lastDeposit ? `Last deposit · ${timeAgo(lastDeposit.date)}` : "Last deposit", value: lastDeposit ? formatCurrency(lastDeposit.total) : "none yet" },
         { label: "Operational Fund left", value: formatCurrency(fund) },
       ]}
