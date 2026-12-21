@@ -178,30 +178,6 @@ export function CustomerProfileView({
         );
       })()}
 
-      {/* Goods this customer sent back — the rep can undo a return recorded by mistake. */}
-      {role === "SALES_REP" && profile.customerReturns.length > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-soft">
-          <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Returns you recorded
-          </h2>
-          <ul className="divide-y divide-border/60">
-            {profile.customerReturns.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0">
-                  <span className="font-medium">
-                    {r.quantity.toLocaleString("en-US")} × {r.productName}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {r.code} · {r.saleCode} · {formatCurrency(r.value)} off the balance · {formatDate(r.date)}
-                  </span>
-                </span>
-                <UndoReturnButton returnId={r.id} code={r.code} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <CustomerFinancialSummary f={profile.finance} />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -301,6 +277,30 @@ export function CustomerProfileView({
           </div>
         )}
       </section>
+
+      {/* Goods this customer sent back. It's history, so it sits here with the
+          other records, not at the top; the rep can still undo a return
+          recorded by mistake. */}
+      {role === "SALES_REP" && profile.customerReturns.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-semibold">Returns you recorded</h2>
+          <ul className="divide-y divide-border/60 rounded-2xl border border-border bg-card px-4">
+            {profile.customerReturns.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium">
+                    {r.quantity.toLocaleString("en-US")} × {r.productName}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {r.code} · {r.saleCode} · {formatCurrency(r.value)} off the balance · {formatDate(r.date)}
+                  </span>
+                </span>
+                <UndoReturnButton returnId={r.id} code={r.code} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Credit extension history */}
       <section className="space-y-3">
