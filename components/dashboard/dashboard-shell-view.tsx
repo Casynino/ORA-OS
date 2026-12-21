@@ -56,8 +56,9 @@ export function DashboardShellView({
   /** Small line under the name at the top of the sidebar. Leave out for none. */
   areaLabel?: string;
   profileHref?: string;
-  /** Phones get an app-style bottom bar: these pages (hrefs from `nav`, up to 4) plus a
-   *  "Menu" button that opens the full menu. Leave out for no bottom bar. */
+  /** Phones get an app-style bottom bar with these pages (hrefs from `nav`, up to 5). The full
+   *  menu is only the ☰ in the top bar (Nino, 21 Dec 2026: one menu, at the top, as on ZELab).
+   *  Leave out for no bottom bar. */
   mobileTabs?: string[];
   /** Read from a cookie on the server, so a folded sidebar is folded on the first paint. */
   sidebarCollapsed?: boolean;
@@ -74,11 +75,10 @@ export function DashboardShellView({
   const tabs = (mobileTabs ?? [])
     .map((h) => allItems.find((i) => i.href === h))
     .filter((i): i is NavItem => !!i)
-    .slice(0, 4);
+    .slice(0, 5);
   const hasTabs = tabs.length > 0;
   // A tab is lit on its own page and on pages inside it (Home only on itself).
   const tabActive = (href: string) => pathname === href || (href !== homeHref && pathname.startsWith(href + "/"));
-  const menuActive = hasTabs && !tabs.some((t) => tabActive(t.href));
 
   const fold = (next: boolean) => {
     setCollapsed(next);
@@ -260,7 +260,7 @@ export function DashboardShellView({
       {/* On a phone that hasn't installed ORA, offer the full-screen app once (after sign-in). */}
       <InstallPrompt />
 
-      {/* Phone app bar: the department's main pages + Menu (the full menu). */}
+      {/* Phone app bar: the department's main pages. The full menu is the ☰ at the top. */}
       {hasTabs && (
         <nav
           aria-label="Main"
@@ -270,7 +270,7 @@ export function DashboardShellView({
             typing && "pointer-events-none translate-y-full",
           )}
         >
-          <ul className="grid h-14" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+          <ul className="grid h-14" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
             {tabs.map((t) => {
               const Icon = ICONS[t.icon] ?? LayoutDashboard;
               const active = tabActive(t.href);
@@ -291,21 +291,6 @@ export function DashboardShellView({
                 </li>
               );
             })}
-            <li className="min-w-0">
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                aria-label="Open menu"
-                className={cn(
-                  "relative flex h-full w-full flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium transition-colors max-[319px]:text-[9px] min-[360px]:px-1 min-[360px]:text-[11px]",
-                  menuActive ? "text-primary" : "text-muted-foreground active:text-foreground",
-                )}
-              >
-                {menuActive && <span aria-hidden className="absolute inset-x-0 top-0 mx-auto h-0.5 w-8 rounded-b-full bg-primary" />}
-                <Menu className="size-[22px] shrink-0" />
-                <span>Menu</span>
-              </button>
-            </li>
           </ul>
         </nav>
       )}
