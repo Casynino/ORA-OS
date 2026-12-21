@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import type { AdminAnalysis } from "@/lib/services/admin-analysis";
 import type { CollectionsIntelligence } from "@/lib/services/intelligence";
-import { LineChart, PairBars } from "@/components/admin/home-charts";
+import { LineChart, PairBars, SpendByPeriod } from "@/components/admin/home-charts";
 import { productMeta } from "@/lib/product-meta";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 
@@ -499,34 +499,7 @@ export function SpendAndUnits({ a }: { a: AdminAnalysis }) {
   const year = new Date(Date.now() + 3 * 3600_000).getUTCFullYear();
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <Panel
-        title="Where money is spent"
-        sub="This month's running costs, largest first"
-        right={<span className="text-sm font-bold tabular-nums text-warning">{formatCurrency(a.month.opex)}</span>}
-      >
-        <div className="p-4">
-          {a.spend.length ? (
-            <div className="divide-y divide-border/60">
-              {a.spend.slice(0, 7).map((row) => (
-                <div key={row.label} className="py-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate text-[13px]">{row.label}</span>
-                    <span className="shrink-0 text-sm font-bold tabular-nums">{formatCurrency(row.amount)}</span>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-warning/80" style={{ width: `${row.share}%` }} />
-                    </div>
-                    <span className="w-10 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{Math.round(row.share)}%</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <Empty>No running costs recorded this month.</Empty>
-          )}
-        </div>
-      </Panel>
+      <SpendByPeriod periods={a.spend} />
       <Panel
         title="Units this year against last"
         sub="Every unit sold, month by month"

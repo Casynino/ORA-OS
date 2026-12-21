@@ -95,10 +95,21 @@ export type AdminAnalysis = {
   unitsByYear: { label: string; thisYear: number | null; lastYear: number }[]; // Jan–Dec
   thisYear: number;
   daily: DayPoint[]; // last 30 days, oldest first
-  spend: { label: string; amount: number; share: number }[];
+  /** Money out by category for today, this week, this month and this year (EAT days). */
+  spend: SpendPeriod[];
   byRegion: { name: string; value: number }[];
   byRep: { id: string; name: string; region: string | null; value: number; units: number }[];
   topProducts: { name: string; sku: string; value: number; units: number }[];
+};
+
+export type SpendPeriod = {
+  key: "today" | "week" | "month" | "year";
+  /** Every expense booked in the period, stock purchases included. */
+  total: number;
+  /** Running costs: everything except stock purchases (the Expenses figure). */
+  running: number;
+  stock: number;
+  rows: { label: string; amount: number; share: number; stock: boolean }[];
 };
 
 type SalesDay = { d: string; revenue: number; cost: number; units: number; credit: number };
@@ -175,12 +186,14 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
         FROM "Expense" e WHERE e."expenseDate" >= ${ms}::timestamp
       ) x
       GROUP BY 1, 2`,
-    // This month's running costs by category (stock purchases reach profit as cost).
-    prisma.expense.groupBy({
-      by: ["category"],
-      _sum: { amount: true },
-      where: { expenseDate: { gte: monthStart }, category: { not: "STOCK_PURCHASE" } },
-    }),
+    // Every expense this year by EAT day and category, so money out can be read
+    // for today, this week, this month or the year (Nino, 21 Dec 2026).
+    prisma.$queryRaw<{ d: string; cat: string; v: number }[]>`
+      SELECT to_char(e."expenseDate" + interval '3 hours', 'YYYY-MM-DD') AS d,
+             e.category::text AS cat, SUM(e.amount)::float8 AS v
+      FROM "Expense" e
+      WHERE e."expenseDate" >= ${pgTs(eatMidnight(y, 0, 1))}::timestamp
+      GROUP BY 1, 2`,
     prisma.$queryRaw<{ name: string; value: number }[]>`
       SELECT COALESCE(NULLIF(TRIM(x.reg), ''), 'Region not set') AS name, SUM(x.rev)::float8 AS value
       FROM (
@@ -354,15 +367,28 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
       ? { pct: Math.round(((today.moneyIn - avgIn) / avgIn) * 100), avg: avgIn, days: pastIn.length }
       : null;
 
-  const spendTotal = spendRows.reduce((n, r) => n + (r._sum.amount ?? 0), 0);
-  const spend = spendRows
-    .map((r) => ({
-      label: EXPENSE_LABELS[r.category as ExpenseCategory] ?? r.category,
-      amount: r._sum.amount ?? 0,
-      share: spendTotal > 0 ? ((r._sum.amount ?? 0) / spendTotal) * 100 : 0,
-    }))
-    .filter((r) => r.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
+  const spendFor = (key: SpendPeriod["key"], from: string): SpendPeriod => {
+    const by = new Map<string, number>();
+    for (const r of spendRows) if (r.d >= from && r.d <= todayKey) by.set(r.cat, (by.get(r.cat) ?? 0) + r.v);
+    const total = [...by.values()].reduce((n, v) => n + v, 0);
+    const stock = by.get("STOCK_PURCHASE") ?? 0;
+    const rows = [...by]
+      .filter(([, amount]) => amount > 0)
+      .map(([cat, amount]) => ({
+        label: EXPENSE_LABELS[cat as ExpenseCategory] ?? cat,
+        amount,
+        share: total > 0 ? (amount / total) * 100 : 0,
+        stock: cat === "STOCK_PURCHASE",
+      }))
+      .sort((a, b) => b.amount - a.amount);
+    return { key, total, running: total - stock, stock, rows };
+  };
+  const spend: SpendPeriod[] = [
+    spendFor("today", todayKey),
+    spendFor("week", weekStartKey),
+    spendFor("month", dayKey(y, m, 1)),
+    spendFor("year", dayKey(y, 0, 1)),
+  ];
 
   return {
     today,

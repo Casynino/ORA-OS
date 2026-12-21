@@ -99,6 +99,7 @@ export default async function AdminCommandCenter() {
   const todayLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Dar_es_Salaam" });
   const strip = (p: typeof analysis.today) => ({
     revenue: p.revenue, cashRevenue: p.cashRevenue, creditRevenue: p.creditRevenue, grossProfit: p.grossProfit, units: p.units,
+    opex: p.opex, netProfit: p.netProfit,
   });
 
   return (

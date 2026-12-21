@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+import type { SpendPeriod } from "@/lib/services/admin-analysis";
 
 // Charts for the CEO home (/admin). Plain SVG + HTML, no chart library: smooth
 // lines on a quiet grid, and paired bars. Both answer a tap or a hover with the
@@ -293,6 +294,10 @@ export type StripPeriod = {
   creditRevenue: number;
   grossProfit: number;
   units: number;
+  /** Running costs (expenses except stock purchases), as on the Expenses card. */
+  opex: number;
+  /** Gross profit less running costs. */
+  netProfit: number;
 };
 
 export function PeriodStrip({
@@ -308,6 +313,7 @@ export function PeriodStrip({
   const cells = [
     { label: "Revenue", value: formatCurrency(p.revenue), sub: `cash ${formatCurrency(p.cashRevenue)} · credit ${formatCurrency(p.creditRevenue)}`, tone: "text-foreground" },
     { label: "Gross profit", value: formatCurrency(p.grossProfit), sub: margin == null ? "no sales yet" : `${margin.toFixed(1)}% margin`, tone: p.grossProfit >= 0 ? "text-success" : "text-destructive" },
+    { label: "Expenses", value: formatCurrency(p.opex), sub: `net profit ${formatCurrency(p.netProfit)}`, tone: "text-foreground" },
     { label: "Units sold", value: formatNumber(p.units), sub: p.units > 0 ? `${formatCurrency(Math.round(p.revenue / p.units))} a unit` : "nothing sold yet", tone: "text-foreground" },
   ];
   return (
@@ -342,17 +348,105 @@ export function PeriodStrip({
           )}
         </div>
       </div>
-      <div className="glass-card grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-2xl sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="glass-card grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-2xl lg:grid-cols-4 lg:divide-x lg:divide-y-0">
         {cells.map((c) => (
-          <div key={c.label} className="flex items-baseline justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{c.label}</p>
-              <p className="truncate text-[11px] text-muted-foreground/80">{c.sub}</p>
-            </div>
-            <p className={cn("shrink-0 font-display text-base font-bold tabular-nums", c.tone)}>{c.value}</p>
+          // Phone: label and small line on the left, figure on the right.
+          // Computer (four across): label, figure, small line, one under another.
+          <div key={c.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 lg:grid-cols-1">
+            <p className="col-start-1 row-start-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{c.label}</p>
+            <p className={cn("col-start-2 row-span-2 row-start-1 whitespace-nowrap font-display text-base font-bold tabular-nums lg:col-start-1 lg:row-span-1 lg:row-start-2 lg:mt-1 lg:text-lg", c.tone)}>{c.value}</p>
+            <p className="col-start-1 row-start-2 truncate text-[11px] text-muted-foreground/80 lg:row-start-3 lg:mt-0.5">{c.sub}</p>
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+// ── Where money is spent: every expense by category, for the period picked ───
+// Today, this week, this month or this year (Nino, 21 Dec 2026: money out was
+// only readable for the month). Stock purchases are listed on their own colour,
+// since they reach profit as cost of units, not as a running cost.
+
+const SPEND_TABS: { key: SpendPeriod["key"]; tab: string; when: string }[] = [
+  { key: "today", tab: "Today", when: "today" },
+  { key: "week", tab: "Week", when: "this week" },
+  { key: "month", tab: "Month", when: "this month" },
+  { key: "year", tab: "Year", when: "this year" },
+];
+
+export function SpendByPeriod({ periods }: { periods: SpendPeriod[] }) {
+  const [key, setKey] = useState<SpendPeriod["key"]>("week");
+  const p = periods.find((x) => x.key === key) ?? periods[0];
+  const when = SPEND_TABS.find((t) => t.key === p.key)?.when ?? "";
+  const shown = p.rows.slice(0, 7);
+  const more = p.rows.length - shown.length;
+  return (
+    <div className="glass-card min-w-0 overflow-hidden rounded-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border/70 px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="truncate font-display text-[15px] font-semibold">Where money is spent</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">Every expense {when}, largest first</p>
+        </div>
+        <div className="inline-flex rounded-xl border border-border bg-muted/50 p-0.5" role="tablist" aria-label="Period">
+          {SPEND_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={t.key === key}
+              onClick={() => setKey(t.key)}
+              className={cn(
+                "rounded-[10px] px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                t.key === key ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.tab}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="whitespace-nowrap font-display text-xl font-bold tabular-nums text-warning">{formatCurrency(p.total)}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-warning/80" aria-hidden />
+              running costs <span className="font-semibold tabular-nums text-foreground">{formatCurrency(p.running)}</span>
+            </span>
+            {p.stock > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-info/80" aria-hidden />
+                stock bought <span className="font-semibold tabular-nums text-foreground">{formatCurrency(p.stock)}</span>
+              </span>
+            )}
+          </p>
+        </div>
+        {shown.length ? (
+          <div className="mt-3 divide-y divide-border/60">
+            {shown.map((row) => (
+              <div key={row.label} className="py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-[13px]">{row.label}</span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">{formatCurrency(row.amount)}</span>
+                </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className={cn("h-full rounded-full", row.stock ? "bg-info/80" : "bg-warning/80")} style={{ width: `${row.share}%` }} />
+                  </div>
+                  <span className="w-10 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{Math.round(row.share)}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nothing spent {when}.</p>
+        )}
+        <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+          <span className="text-muted-foreground">{more > 0 ? `and ${more} more ${more === 1 ? "category" : "categories"}` : ""}</span>
+          <Link href="/admin/finance/expenses" className="shrink-0 font-medium text-primary hover:underline">All expenses →</Link>
+        </div>
+      </div>
+    </div>
   );
 }
