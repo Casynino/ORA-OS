@@ -5,6 +5,10 @@ import {
   type NavGroup,
 } from "@/components/dashboard/dashboard-shell";
 
+// Room for work that runs after the response: a confirmed payment's WhatsApp
+// waits ~15 s so payments confirmed together go out as one message.
+export const maxDuration = 60;
+
 const nav: NavGroup[] = [
   { items: [{ href: "/admin", label: "Home", icon: "dashboard" }] },
   {

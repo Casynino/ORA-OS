@@ -4,6 +4,10 @@ import {
   type NavGroup,
 } from "@/components/dashboard/dashboard-shell";
 
+// Room for work that runs after the response: a confirmed payment's WhatsApp
+// waits ~15 s so payments confirmed together go out as one message.
+export const maxDuration = 60;
+
 // Finance & Accounting — the CEO's financial operations team. Finance
 // collects, verifies, deposits and documents money and manages customer
 // debt; the CEO owns all company accounts. No account management, no

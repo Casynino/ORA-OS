@@ -5,6 +5,7 @@ import { sendWhatsApp } from "@/lib/notifications/whatsapp";
 import { eatDayRange } from "@/lib/reports/daily-data";
 import { formatCurrency } from "@/lib/utils";
 import { withJobRun } from "@/lib/developer/job-runs";
+import { flushPaymentAlerts } from "@/lib/notifications/ceo-alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,10 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new NextResponse("Unauthorized", { status: 401 });
-  return withJobRun("credit-reminder", run);
+  const res = await withJobRun("credit-reminder", run);
+  // Payment alerts CallMeBot refused earlier go out now (after the reminder, so it goes first).
+  await flushPaymentAlerts();
+  return res;
 }
 
 async function run() {

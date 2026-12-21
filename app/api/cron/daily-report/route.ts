@@ -4,6 +4,7 @@ import { cronAuthorized } from "@/lib/reports/cron-auth";
 import { generateDailyReport } from "@/lib/reports/generate-daily";
 import { generateMonthlyReport } from "@/lib/reports/generate-monthly";
 import { withJobRun } from "@/lib/developer/job-runs";
+import { flushPaymentAlerts } from "@/lib/notifications/ceo-alerts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,7 +20,10 @@ export const maxDuration = 60;
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new NextResponse("Unauthorized", { status: 401 });
-  return withJobRun("daily-report", () => run(req));
+  const res = await withJobRun("daily-report", () => run(req));
+  // Payment alerts CallMeBot refused earlier go out now (after the report, so it goes first).
+  await flushPaymentAlerts();
+  return res;
 }
 
 async function run(req: Request) {

@@ -91,6 +91,9 @@ async function deliverWhatsApp(
       }
       last = { ok: false, status: res.status, body: body.slice(0, 300), reason: "CallMeBot did not queue the message" };
       console.error(`[whatsapp:not-delivered attempt ${attempt}/3] HTTP ${res.status}: ${body.slice(0, 200)}`);
+      // "Too many requests": trying again a second later only uses up more of the
+      // limit, so stop here (grouped payment alerts are queued and sent again later).
+      if (/too many requests/i.test(body)) break;
     } catch (e) {
       last = { ok: false, error: e instanceof Error ? e.message : String(e), reason: "request failed" };
       console.error(`[whatsapp:error attempt ${attempt}/3]`, e);

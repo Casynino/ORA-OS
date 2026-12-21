@@ -650,7 +650,14 @@ export async function getMonitor() {
       level: "warning",
       title: `${ops.wa24.failed} WhatsApp message${ops.wa24.failed > 1 ? "s" : ""} failed in the last 24 hours`,
       detail: `The owner did not receive them.${jobs.some((j) => j.state === "failed" && j.last?.note?.startsWith("Ran, but WhatsApp")) ? " A scheduled report was among them." : ""}`,
-      hint: "The CallMeBot key may need to be activated again, or CallMeBot may be down. “Messages & reports” below shows the reason for each one.",
+      hint: ops.waTrouble.some(
+        (t) =>
+          t.status === "FAILED" &&
+          Date.now() - t.createdAt.getTime() < 24 * 3_600_000 &&
+          /too many requests/i.test(t.detail ?? ""),
+      )
+        ? "CallMeBot refused because too many messages went out close together (“Too many requests”). The key is fine. Payment alerts are now grouped into one message and a refused one is sent again later, so this should not repeat. “Messages & reports” below shows the reason for each one."
+        : "The CallMeBot key may need to be activated again, or CallMeBot may be down. “Messages & reports” below shows the reason for each one.",
       link: { label: "Open Messages & reports", href: "#messages" },
     });
   // Optional settings that are missing: not broken, but worth knowing what you lose.
