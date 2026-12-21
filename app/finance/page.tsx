@@ -1,316 +1,154 @@
-import Link from "next/link";
-import {
-  Banknote,
-  Landmark,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CreditCard,
-  Receipt,
-  TrendingUp,
-  TrendingDown,
-  ClipboardCheck,
-  AlertTriangle,
-  ChevronRight,
-  BadgeCheck,
-  UserCheck,
-  Users,
-  PieChart,
-  type LucideIcon,
-} from "lucide-react";
+import { Landmark, Receipt, ClipboardCheck, BadgeCheck, UserCheck, Users } from "lucide-react";
 import { requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
-import { getFinanceOverview, getLedger } from "@/lib/services/finance";
+import { getLedger } from "@/lib/services/finance";
 import { getOperationalFundBalance } from "@/lib/services/operational-fund";
 import { getCollectionsIntelligence } from "@/lib/services/intelligence";
 import { getCashSummary } from "@/lib/services/cash";
-import { CollectionsAndCredit } from "@/components/admin/command-sections";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatCard } from "@/components/ui/stat-card";
-import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
-import { DonutChart } from "@/components/ui/charts";
+import { getAdminAnalysis } from "@/lib/services/admin-analysis";
+import { AttentionCenter, type AttnItem } from "@/components/admin/attention-center";
+import { MoneyAndCredit, SpendAndUnits, TrendAndLeaders } from "@/components/admin/home-sections";
+import {
+  CashInHand, ChaseLists, CollectedAndBanked, DailyMoney, FinanceMonth, RecentActivity, TodayMoney,
+} from "@/components/finance/home-sections";
 import { DashboardHero } from "@/components/ui/dashboard-hero";
-import { Reveal } from "@/components/ui/reveal";
 import { ActionPills } from "@/components/ui/action-pills";
-import { AttentionPanel, type AttentionPanelItem } from "@/components/ui/attention-panel";
-import { cn, formatCurrency, formatNumber, timeAgo } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const DONUT_COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--accent))",
-  "hsl(var(--info))",
-  "hsl(var(--warning))",
-  "hsl(var(--success))",
-  "hsl(280 6% 55%)",
-];
-
-/** The Finance & Accounting dashboard — a premium financial workspace. */
+/**
+ * Finance's home, in the CEO home's arrangement (Nino, 21 Dec 2026): what is
+ * waiting, the cash Finance holds, today, the month, then the charts. Only
+ * Finance's side: money coming in, money owed, cash to bank, expenses. Account
+ * balances, business capital, cost and profit stay on the CEO's home.
+ */
 export default async function FinanceDashboardPage() {
   const me = await requireRole("FINANCE");
 
   const [
-    overview,
-    recent,
-    weekLedger,
-    pendingPayments,
-    claimedPayments,
-    pendingCashSales,
-    pendingCreditSales,
-    pendingRepCollections,
-    opFund,
+    analysis,
     collections,
     cash,
+    opFund,
+    recent,
+    pendingSaleGroups,
+    pendingColl,
+    pendingPayments,
+    claimedPayments,
+    pendingApplications,
+    lastDeposit,
   ] = await Promise.all([
-    getFinanceOverview("month"),
+    getAdminAnalysis(),
+    getCollectionsIntelligence(),
+    getCashSummary(),
+    getOperationalFundBalance(),
     getLedger("month", 8),
-    getLedger("week", 2000),
-    prisma.request.count({
+    prisma.fieldSale.groupBy({
+      by: ["type"],
+      where: { financeStatus: "PENDING", voided: false },
+      _count: { _all: true },
+      _sum: { total: true },
+    }),
+    prisma.fieldPayment.aggregate({
+      _count: true,
+      _sum: { amount: true },
+      where: { financeStatus: "PENDING", sale: { voided: false } },
+    }),
+    prisma.request.aggregate({
+      _count: true,
+      _sum: { totalAmount: true },
       where: { status: "APPROVED", paymentType: "IMMEDIATE", paymentStatus: "UNPAID" },
     }),
     prisma.request.count({
-      where: {
-        status: "APPROVED",
-        paymentType: "IMMEDIATE",
-        paymentStatus: "UNPAID",
-        paymentClaimedAt: { not: null },
-      },
+      where: { status: "APPROVED", paymentType: "IMMEDIATE", paymentStatus: "UNPAID", paymentClaimedAt: { not: null } },
     }),
-    prisma.fieldSale.count({ where: { financeStatus: "PENDING", voided: false, type: "CASH" } }),
-    prisma.fieldSale.count({ where: { financeStatus: "PENDING", voided: false, type: "CREDIT" } }),
-    prisma.fieldPayment.count({
-      where: { financeStatus: "PENDING", sale: { voided: false } },
-    }),
-    getOperationalFundBalance(),
-    getCollectionsIntelligence(),
-    getCashSummary(),
+    prisma.user.count({ where: { role: "PARTNER", status: "PENDING" } }),
+    prisma.cashDeposit.findFirst({ orderBy: { depositDate: "desc" }, select: { total: true, depositDate: true } }),
   ]);
 
-  const fundBalance = opFund.balance;
-  const cashAwaitingDeposit = cash.onHand.total;
-  const p = overview.position;
-  const w = overview.window;
-  const todayCollections = overview.today.moneyIn - overview.today.capitalIn;
-
-  // Weekly cash flow — bucket the ledger into the last 7 days.
-  const days: { label: string; in: number; out: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    d.setHours(0, 0, 0, 0);
-    days.push({ label: d.toLocaleDateString("en", { weekday: "short" }), in: 0, out: 0 });
-  }
-  for (const e of weekLedger) {
-    const at = new Date(e.date);
-    at.setHours(0, 0, 0, 0);
-    const idx = days.findIndex((_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      d.setHours(0, 0, 0, 0);
-      return d.getTime() === at.getTime();
-    });
-    if (idx >= 0) {
-      if (e.amount >= 0) days[idx].in += e.amount;
-      else days[idx].out += -e.amount;
-    }
-  }
-  const weekMax = Math.max(1, ...days.map((d) => Math.max(d.in, d.out)));
-
+  const cashGroup = pendingSaleGroups.find((g) => g.type === "CASH");
+  const creditGroup = pendingSaleGroups.find((g) => g.type === "CREDIT");
+  const pendingCash = cashGroup?._count._all ?? 0;
+  const pendingCredit = creditGroup?._count._all ?? 0;
+  const pendingPay = pendingPayments._count;
+  const pendingCollections = pendingColl._count;
   const firstName = me.name?.split(" ")[0] ?? "Finance";
-
-  // Spending composition for the donut (this month, by group).
-  const spendSegments = w.expenseBreakdown
-    .map((g, i) => ({ label: g.label, value: g.amount, color: DONUT_COLORS[i % DONUT_COLORS.length] }))
-    .filter((s) => s.value > 0);
-  const spendTotal = spendSegments.reduce((s, x) => s + x.value, 0);
-
-  // "Needs your attention" — only what is actually waiting (zero-count lines are not shown).
   const pl = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
-  const attnItems: AttentionPanelItem[] = [];
-  if (pendingCashSales > 0)
-    attnItems.push({ id: "cash", group: "sales", tone: "warning", icon: "cash", title: `${pl(pendingCashSales, "cash sale", "cash sales")} to confirm`, detail: "rep cash sales to receive & bank", href: "/finance/sales-approvals" });
-  if (pendingCreditSales > 0)
-    attnItems.push({ id: "credit", group: "sales", tone: "info", icon: "credit", title: `${pl(pendingCreditSales, "credit sale", "credit sales")} to approve`, detail: "rep credit sales to review", href: "/finance/sales-approvals" });
-  if (pendingPayments > 0)
-    attnItems.push({ id: "payments", group: "payments", tone: "warning", icon: "payment", title: `${pl(pendingPayments, "customer payment", "customer payments")} to verify`, detail: claimedPayments > 0 ? `${claimedPayments} claimed — verify receipt` : "direct payments to verify", href: "/finance/payments" });
-  if (pendingRepCollections > 0)
-    attnItems.push({ id: "deposits", group: "collections", tone: "info", icon: "deposit", title: `${pl(pendingRepCollections, "deposit", "deposits")} to post`, detail: "rep-collected repayments", href: "/finance/sales-approvals" });
+
+  // ── Needs your attention: one quiet line per thing waiting on Finance ──
+  const attnItems: AttnItem[] = [];
+  if (collections.overdueCount > 0)
+    attnItems.push({ key: "overdue", category: "overdue", iconKey: "overdue", tone: "danger", label: pl(collections.overdueCount, "overdue account", "overdue accounts"), hint: "call these customers first, the oldest are hardest to collect", amount: collections.overdueTotal || null, href: "/finance/credit" });
+  if (pendingCash > 0)
+    attnItems.push({ key: "cash", category: "signoff", iconKey: "cash", tone: "warning", label: `${pl(pendingCash, "cash sale", "cash sales")} to confirm`, hint: "rep cash sales to receive and bank", amount: cashGroup?._sum.total ?? null, href: "/finance/sales-approvals" });
+  if (pendingCredit > 0)
+    attnItems.push({ key: "credit", category: "signoff", iconKey: "credit", tone: "info", label: `${pl(pendingCredit, "credit sale", "credit sales")} to approve`, hint: "they become debts to collect once approved", amount: creditGroup?._sum.total ?? null, href: "/finance/sales-approvals" });
+  if (pendingPay > 0)
+    attnItems.push({ key: "payments", category: "signoff", iconKey: "collect", tone: "warning", label: `${pl(pendingPay, "customer payment", "customer payments")} to verify`, hint: claimedPayments > 0 ? `${claimedPayments} marked as paid by the partner — check the money arrived` : "partner orders waiting for payment", amount: pendingPayments._sum.totalAmount ?? null, href: "/finance/payments" });
+  if (pendingCollections > 0)
+    attnItems.push({ key: "collect", category: "signoff", iconKey: "collect", tone: "info", label: `${pl(pendingCollections, "rep collection", "rep collections")} to verify`, hint: "debt repayments the reps collected", amount: pendingColl._sum.amount ?? null, href: "/finance/sales-approvals" });
+  if (pendingApplications > 0)
+    attnItems.push({ key: "apps", category: "signoff", iconKey: "credit", tone: "info", label: `${pl(pendingApplications, "partner application", "partner applications")} to review`, hint: "new partners waiting to be approved", amount: null, href: "/finance/applications" });
+  if (cash.onHand.total > 0)
+    attnItems.push({ key: "bank", category: "funds", iconKey: "fund", tone: "warning", label: "Cash to bank", hint: `${pl(cash.onHand.count, "cash payment", "cash payments")} received from reps, not yet deposited`, amount: cash.onHand.total, href: "/finance/cash" });
+  if (collections.dueThisWeek > 0)
+    attnItems.push({ key: "dueSoon", category: "dueSoon", iconKey: "dueSoon", tone: "warning", label: "Due in the next 7 days", hint: "remind these customers before the date", amount: collections.dueThisWeek, href: "/finance/credit" });
 
   return (
     <div className="space-y-6">
-      {/* ── Hero ─────────────────────────────────────────────── */}
-      <DashboardHero
-        name={firstName}
-        role="Finance"
-        picture="purple"
-        stats={[
-          { label: "Collections today", value: formatCurrency(todayCollections), sub: "customer money in" },
-          { label: "Cash awaiting deposit", value: formatCurrency(cashAwaitingDeposit), sub: "in hand — bank it" },
-          { label: "Operational Fund", value: formatCurrency(fundBalance), sub: "left to spend" },
-          { label: "Outstanding debt", value: formatCurrency(p.creditOutstanding), sub: "still owed to ORA" },
-        ]}
-      />
+      {/* ── 1 · Welcome banner (no numbers — they live below) ── */}
+      <DashboardHero name={firstName} role="Finance" picture="purple" />
 
-      {/* ── Shortcuts (the small row under the banner) ──────────── */}
+      {/* ── 2 · Shortcuts ── */}
       <ActionPills
         items={[
-          { icon: ClipboardCheck, label: "Confirm payment", short: "Payments", tone: "info", href: "/finance/payments", badge: pendingPayments },
-          { icon: BadgeCheck, label: "Review credit sales", short: "Credit", tone: "warning", href: "/finance/sales-approvals", badge: pendingCreditSales },
-          { icon: Landmark, label: "Record deposit", short: "Deposit", tone: "success", href: "/finance/cash", badge: pendingRepCollections },
+          { icon: ClipboardCheck, label: "Confirm payment", short: "Payments", tone: "info", href: "/finance/payments", badge: pendingPay },
+          { icon: BadgeCheck, label: "Review credit sales", short: "Credit", tone: "warning", href: "/finance/sales-approvals", badge: pendingCredit },
+          { icon: Landmark, label: "Record deposit", short: "Deposit", tone: "success", href: "/finance/cash", badge: pendingCollections },
           { icon: Receipt, label: "Operational expense", short: "Expense", tone: "brand", href: "/finance/operational-fund" },
-          { icon: UserCheck, label: "Review application", short: "Apply", tone: "violet", href: "/finance/applications" },
+          { icon: UserCheck, label: "Review application", short: "Apply", tone: "violet", href: "/finance/applications", badge: pendingApplications },
           { icon: Users, label: "View customers", short: "Clients", tone: "info", href: "/finance/customers" },
         ]}
       />
 
-      {/* ── Needs your attention (the small shared panel) ─────── */}
-      <AttentionPanel
-        items={attnItems}
-        tabs={[
-          { key: "sales", label: "Sales" },
-          { key: "payments", label: "Payments" },
-          { key: "collections", label: "Collections" },
-        ]}
-        empty="All clear — nothing is waiting for Finance right now."
+      {/* ── 3 · Needs your attention — one quiet box, one line per item ── */}
+      <AttentionCenter items={attnItems} />
+
+      {/* ── 4 · The cash Finance is holding ── */}
+      <CashInHand
+        cash={cash.onHand}
+        bankedMonth={analysis.month.banked}
+        lastDeposit={lastDeposit ? { total: lastDeposit.total, date: lastDeposit.depositDate } : null}
+        fund={opFund.balance}
       />
 
-      {/* ── This month ───────────────────────────────────────── */}
-      <section>
-        <SectionLabel>This month</SectionLabel>
-        <div className="kpi-grid">
-          <StatCard label="Revenue" value={formatCurrency(w.revenue)} hint={`collected ${formatCurrency(w.income.total - w.income.capital)}`} icon={TrendingUp} accent="primary" />
-          <StatCard label="Expenses" value={formatCurrency(w.expenses)} hint={`net ${w.netProfit >= 0 ? "+" : ""}${formatCurrency(w.netProfit)}`} icon={TrendingDown} accent={w.netProfit >= 0 ? "success" : "warning"} />
-          <StatCard label="Today's collections" value={formatCurrency(todayCollections)} hint="customer money in today" icon={ArrowDownToLine} accent="success" />
-          <StatCard label="Today's payments" value={formatCurrency(overview.today.moneyOut)} hint="money out today" icon={ArrowUpFromLine} accent="warning" />
-        </div>
-      </section>
+      {/* ── 5 · Today's money — six small cards ── */}
+      <TodayMoney a={analysis} />
 
-      {/* ── Collections & follow-up (due, overdue, performance) ── */}
-      <CollectionsAndCredit ci={collections} creditHref="/finance/credit" />
+      {/* ── 6 · This month against last ── */}
+      <FinanceMonth a={analysis} owed={collections.outstandingTotal} overdue={collections.overdueTotal} />
 
-      {/* ── Cash flow + spending composition ─────────────────── */}
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="size-4 text-primary" /> Cash flow · last 7 days
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-7 items-end gap-2 sm:gap-3" style={{ height: 160 }}>
-              {days.map((d, i) => (
-                <div key={i} className="flex h-full flex-col items-center justify-end gap-1">
-                  <div className="flex w-full flex-1 items-end justify-center gap-1">
-                    <div className="w-1/2 rounded-t-md bg-success/80" style={{ height: `${Math.max((d.in / weekMax) * 100, d.in > 0 ? 4 : 0)}%` }} title={`In ${formatCurrency(d.in)}`} />
-                    <div className="w-1/2 rounded-t-md bg-destructive/70" style={{ height: `${Math.max((d.out / weekMax) * 100, d.out > 0 ? 4 : 0)}%` }} title={`Out ${formatCurrency(d.out)}`} />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">{d.label}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-success/80" /> Money in</span>
-              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-destructive/70" /> Money out</span>
-            </div>
-          </CardContent>
-        </Card>
+      {/* ── 7 · Sold, collected and banked + collection health ── */}
+      <CollectedAndBanked a={analysis} c={collections} />
 
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="flex items-center gap-2"><PieChart className="size-4 text-primary" /> Where money went · this month</span>
-              {spendSegments.length > 0 && <span className="text-[10px] font-normal uppercase tracking-wide text-muted-foreground">TSh &rsquo;000</span>}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {spendSegments.length === 0 ? (
-              <EmptyState icon={PieChart} title="No spending yet" description="Recorded expenses appear here, grouped by type." />
-            ) : (
-              <DonutChart
-                segments={spendSegments.map((s) => ({ ...s, value: Math.round(s.value / 1000) }))}
-                centerLabel="spent"
-                centervalue={<span className="text-lg">{formatCurrency(spendTotal)}</span>}
-              />
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* ── 8 · Money in and out + credit by how late it is ── */}
+      <MoneyAndCredit a={analysis} c={collections} collectedMonth={analysis.month.moneyIn} creditLink={{ label: "Debts", href: "/finance/credit" }} />
 
-      {/* ── Receivables + recent activity ────────────────────── */}
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="size-4 text-primary" /> Accounts receivable
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="rounded-xl bg-muted/50 p-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Outstanding customer credit</p>
-              <p className="mt-1 font-display text-3xl font-bold">{formatCurrency(p.creditOutstanding)}</p>
-              {p.overdueCount > 0 && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-warning">
-                  <AlertTriangle className="size-3.5" />
-                  {p.overdueCount} overdue account{p.overdueCount === 1 ? "" : "s"} need chasing
-                </p>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Partners</p>
-                <p className="font-semibold">{formatCurrency(p.creditOutstandingPartner)}</p>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <p className="text-xs text-muted-foreground">Field customers</p>
-                <p className="font-semibold">{formatCurrency(p.creditOutstandingField)}</p>
-              </div>
-            </div>
-            <Link href="/finance/credit" className="flex items-center justify-between rounded-lg border border-border/60 p-3 text-sm font-medium transition hover:bg-muted/40">
-              Manage credit &amp; settlements
-              <ChevronRight className="size-4 text-muted-foreground" />
-            </Link>
-          </CardContent>
-        </Card>
+      {/* ── 9 · Who to chase ── */}
+      <ChaseLists c={collections} />
 
-        <Card className="glass-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Receipt className="size-4 text-primary" /> Recent financial activity
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {recent.length === 0 ? (
-              <EmptyState icon={Receipt} title="No activity yet" description="Money movements appear here as they happen." />
-            ) : (
-              <ul className="divide-y divide-border/60">
-                {recent.map((e) => (
-                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                    <span className="min-w-0">
-                      <span className="font-medium">{e.label}</span>{" "}
-                      <span className="text-muted-foreground">· {e.reference}{e.method ? ` · ${e.method}` : ""}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <Badge variant="secondary">{e.category}</Badge>
-                      <span className={cn("font-semibold", e.amount >= 0 ? "text-success" : "text-destructive")}>
-                        {e.amount >= 0 ? "+" : "−"}{formatCurrency(Math.abs(e.amount))}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{timeAgo(e.date)}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* ── 10 · The last 30 days ── */}
+      <DailyMoney a={analysis} />
+
+      {/* ── 11 · Where money is spent + units this year against last ── */}
+      <SpendAndUnits a={analysis} />
+
+      {/* ── 12 · Pads this month: regions, reps, products ── */}
+      <TrendAndLeaders a={analysis} trend={false} repsHref={null} />
+
+      {/* ── 13 · Recent financial activity ── */}
+      <RecentActivity entries={recent} />
     </div>
   );
 }
-
-// ── Local premium bits (styling mirrors the Admin dashboard) ─────────────────
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</p>;
-}
-

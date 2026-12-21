@@ -295,7 +295,13 @@ export type StripPeriod = {
   units: number;
 };
 
-export function PeriodStrip({ periods }: { periods: StripPeriod[] }) {
+export function PeriodStrip({
+  periods, link = { label: "Open Finance", href: "/admin/finance" },
+}: {
+  periods: StripPeriod[];
+  /** The page the figures come from; null for none. */
+  link?: { label: string; href: string } | null;
+}) {
   const [key, setKey] = useState<StripPeriod["key"]>("week");
   const p = periods.find((x) => x.key === key) ?? periods[0];
   const margin = p.revenue > 0 ? (p.grossProfit / p.revenue) * 100 : null;
@@ -329,9 +335,11 @@ export function PeriodStrip({ periods }: { periods: StripPeriod[] }) {
               </button>
             ))}
           </div>
-          <Link href="/admin/finance" className="hidden shrink-0 text-xs font-medium text-primary hover:underline sm:inline">
-            Open Finance →
-          </Link>
+          {link && (
+            <Link href={link.href} className="hidden shrink-0 text-xs font-medium text-primary hover:underline sm:inline">
+              {link.label} →
+            </Link>
+          )}
         </div>
       </div>
       <div className="glass-card grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-2xl sm:grid-cols-3 sm:divide-x sm:divide-y-0">

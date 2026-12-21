@@ -16,7 +16,7 @@ import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 // charts and ratios that give those figures a shape, and where every unit is.
 // Every number appears once; cash and credit are always kept apart.
 
-const C = {
+export const HOME_COLORS = {
   revenue: "hsl(var(--primary))",
   cost: "hsl(var(--muted-foreground) / 0.7)",
   profit: "hsl(var(--success))",
@@ -52,7 +52,7 @@ export function SectionHeading({ title, sub, action }: { title: string; sub?: st
   );
 }
 
-function Panel({ title, sub, right, children, className }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Panel({ title, sub, right, children, className }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("glass-card min-w-0 overflow-hidden rounded-2xl", className)}>
       <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
@@ -67,7 +67,7 @@ function Panel({ title, sub, right, children, className }: { title: string; sub?
   );
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
+export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="px-4 py-10 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
@@ -129,7 +129,7 @@ export function AccountsCard({
 
 // ── Today's business — six small cards ───────────────────────────────────────
 
-function Tile({
+export function Tile({
   label, value, icon: Icon, tone, hint, href, valueTone,
 }: {
   label: string; value: string; icon: LucideIcon; tone: string; hint?: string; href?: string; valueTone?: string;
@@ -201,7 +201,7 @@ function Delta({ pct, goodWhenDown = false }: { pct: number | null; goodWhenDown
   );
 }
 
-function MonthCard({
+export function MonthCard({
   label, icon: Icon, tone, value, delta, before, goodWhenDown, note, valueTone,
 }: {
   label: string; icon: LucideIcon; tone: string; value: string; delta?: number | null; before?: string;
@@ -245,10 +245,11 @@ export function MonthAgainst({ a, owed, overdue }: { a: AdminAnalysis; owed: num
 
 // ── Revenue, cost and profit (12 months) + Financial health ─────────────────
 
-function Ratio({ label, value, hint, bands }: { label: string; value: number | null; hint: string; bands?: "up" | "down" }) {
+export function Ratio({ label, value, hint, bands }: { label: string; value: number | null; hint: string; bands?: "up" | "down" | "high" }) {
   const tone =
     value == null ? "text-muted-foreground"
     : bands === "up" ? (value >= 0 ? "text-success" : "text-destructive")
+    : bands === "high" ? (value >= 80 ? "text-success" : value >= 50 ? "text-warning" : "text-destructive")
     : bands === "down" ? (value <= 25 ? "text-success" : value <= 50 ? "text-warning" : "text-destructive")
     : value >= 30 ? "text-success" : value >= 10 ? "text-warning" : "text-destructive";
   return (
@@ -273,9 +274,9 @@ export function ShapeOfBusiness({ a, owed, overdue }: { a: AdminAnalysis; owed: 
             <LineChart
               data={a.months.map((x) => ({ label: x.label, revenue: x.revenue, cost: x.cost, profit: x.profit }))}
               series={[
-                { key: "revenue", name: "Revenue", color: C.revenue },
-                { key: "cost", name: "Cost of units", color: C.cost },
-                { key: "profit", name: "What was left", color: C.profit },
+                { key: "revenue", name: "Revenue", color: HOME_COLORS.revenue },
+                { key: "cost", name: "Cost of units", color: HOME_COLORS.cost },
+                { key: "profit", name: "What was left", color: HOME_COLORS.profit },
               ]}
               height={250}
             />
@@ -309,9 +310,9 @@ const AGE_COLOR: Record<string, string> = {
 };
 
 export function MoneyAndCredit({
-  a, c, collectedMonth,
+  a, c, collectedMonth, creditLink = { label: "Credit risk", href: "/admin/credit" },
 }: {
-  a: AdminAnalysis; c: CollectionsIntelligence; collectedMonth: number;
+  a: AdminAnalysis; c: CollectionsIntelligence; collectedMonth: number; creditLink?: { label: string; href: string };
 }) {
   const net = a.months[a.months.length - 1]?.net ?? 0;
   const any = a.months.some((x) => x.moneyIn || x.moneyOut);
@@ -333,8 +334,8 @@ export function MoneyAndCredit({
             <PairBars
               data={a.months.map((x) => ({ label: x.label, moneyIn: x.moneyIn, moneyOut: x.moneyOut }))}
               series={[
-                { key: "moneyIn", name: "Money in", color: C.in },
-                { key: "moneyOut", name: "Money out", color: C.out },
+                { key: "moneyIn", name: "Money in", color: HOME_COLORS.in },
+                { key: "moneyOut", name: "Money out", color: HOME_COLORS.out },
               ]}
               height={230}
             />
@@ -348,7 +349,7 @@ export function MoneyAndCredit({
         title="Credit · how late it is"
         sub="What customers owe, by days past the due date"
         right={
-          <Link href="/admin/credit" className="text-xs font-medium text-primary hover:underline">Credit risk →</Link>
+          <Link href={creditLink.href} className="text-xs font-medium text-primary hover:underline">{creditLink.label} →</Link>
         }
       >
         <div className="p-4">
@@ -451,8 +452,8 @@ export function SpendAndUnits({ a }: { a: AdminAnalysis }) {
             <LineChart
               data={a.unitsByYear.map((b) => ({ label: b.label, thisYear: b.thisYear, lastYear: b.lastYear }))}
               series={[
-                { key: "thisYear", name: String(year), color: C.revenue },
-                { key: "lastYear", name: String(year - 1), color: C.lastYear },
+                { key: "thisYear", name: String(year), color: HOME_COLORS.revenue },
+                { key: "lastYear", name: String(year - 1), color: HOME_COLORS.lastYear },
               ]}
               money={false}
               height={230}
@@ -580,7 +581,15 @@ function RegionRing({ regions }: { regions: { name: string; value: number; color
   );
 }
 
-export function TrendAndLeaders({ a }: { a: AdminAnalysis }) {
+export function TrendAndLeaders({
+  a, trend = true, repsHref = "/admin/reps",
+}: {
+  a: AdminAnalysis;
+  /** false: leave out the 30-day revenue chart (a page that draws its own trend). */
+  trend?: boolean;
+  /** null: no link to the reps page (a role that has none). */
+  repsHref?: string | null;
+}) {
   const anyDaily = a.daily.some((d) => d.revenue);
   const regions = a.byRegion.length > 7
     ? [...a.byRegion.slice(0, 6), { name: "Other regions", value: a.byRegion.slice(6).reduce((n, r) => n + r.value, 0) }]
@@ -589,15 +598,18 @@ export function TrendAndLeaders({ a }: { a: AdminAnalysis }) {
   const topProduct = a.topProducts[0]?.value || 1;
   return (
     <section className="space-y-3">
-      <SectionHeading title="Trend" sub="Where the money has been going, and who is bringing it in" />
-      <Panel title="Revenue and gross profit" sub="The last 30 days">
+      <SectionHeading
+        title={trend ? "Trend" : "Pads this month"}
+        sub={trend ? "Where the money has been going, and who is bringing it in" : "Which pads sell, where, and who is selling them"}
+      />
+      {trend && <Panel title="Revenue and gross profit" sub="The last 30 days">
         <div className="px-3 pb-3 pt-3">
           {anyDaily ? (
             <LineChart
               data={a.daily.map((d) => ({ label: d.label, revenue: d.revenue, profit: d.profit }))}
               series={[
-                { key: "revenue", name: "Revenue", color: C.revenue },
-                { key: "profit", name: "Gross profit", color: C.profit },
+                { key: "revenue", name: "Revenue", color: HOME_COLORS.revenue },
+                { key: "profit", name: "Gross profit", color: HOME_COLORS.profit },
               ]}
               height={240}
               labelEvery={5}
@@ -606,7 +618,7 @@ export function TrendAndLeaders({ a }: { a: AdminAnalysis }) {
             <Empty>No sales in the last 30 days.</Empty>
           )}
         </div>
-      </Panel>
+      </Panel>}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Panel title="Revenue by region" sub="This month">
@@ -619,7 +631,7 @@ export function TrendAndLeaders({ a }: { a: AdminAnalysis }) {
           </div>
         </Panel>
 
-        <Panel title="Top reps" sub="Field sales this month" right={<Link href="/admin/reps" className="text-xs font-medium text-primary hover:underline">Reps →</Link>}>
+        <Panel title="Top reps" sub="Field sales this month" right={repsHref ? <Link href={repsHref} className="text-xs font-medium text-primary hover:underline">Reps →</Link> : undefined}>
           <div className="space-y-2.5 p-4">
             {a.byRep.length ? (
               a.byRep.map((r, i) => (

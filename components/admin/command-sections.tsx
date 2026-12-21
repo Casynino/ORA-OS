@@ -1,13 +1,10 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import {
-  Wallet, Banknote, CreditCard, TrendingUp, AlertTriangle, CalendarClock,
-  Users, UserPlus, Building2, Star, ArrowRight, ShieldCheck, Clock,
-} from "lucide-react";
-import type { CollectionsIntelligence, CustomerIntelligence } from "@/lib/services/intelligence";
+import { Banknote, CreditCard, TrendingUp, Users, UserPlus, Building2, Star } from "lucide-react";
+import type { CustomerIntelligence } from "@/lib/services/intelligence";
 import type { HumanActivity } from "@/lib/activity-format";
 import { humanizeActivity } from "@/lib/activity-format";
-import { cn, formatCurrency, formatNumber, formatDate, timeAgo } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber, timeAgo } from "@/lib/utils";
 
 // Shared little pieces so the command-centre sections read consistently.
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -48,99 +45,6 @@ function Stat({
 }
 
 // ── Collections required + credit monitoring ─────────────────────────────────
-
-export function CollectionsAndCredit({
-  ci,
-  creditHref = "/admin/credit",
-}: {
-  ci: CollectionsIntelligence;
-  creditHref?: string;
-}) {
-  return (
-    <section className="space-y-4">
-      <SectionLabel>Collections required · money to bring in</SectionLabel>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={CalendarClock} accent="info" label="Due this week" value={formatCurrency(ci.dueThisWeek)} hint="next 7 days" href={creditHref} />
-        <Stat icon={CalendarClock} accent="primary" label="Due this month" value={formatCurrency(ci.dueThisMonth)} hint="before month-end" href={creditHref} />
-        <Stat icon={AlertTriangle} accent={ci.overdueTotal > 0 ? "danger" : "success"} label="Overdue" value={formatCurrency(ci.overdueTotal)} hint={`${ci.overdueCount} ${ci.overdueCount === 1 ? "customer" : "customers"} past due`} href={creditHref} />
-        <Stat icon={ShieldCheck} accent="success" label="Collection rate" value={`${ci.collectionRate}%`} hint="collected ÷ billed, all credit" />
-      </div>
-
-      {/* Credit performance strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <MiniPill label="Active credit customers" value={formatNumber(ci.activeCreditCustomers)} tone="info" />
-        <MiniPill label="Good standing" value={formatNumber(ci.goodPayers)} tone="success" />
-        <MiniPill label="At risk (overdue)" value={formatNumber(ci.atRiskCustomers)} tone={ci.atRiskCustomers > 0 ? "danger" : "success"} />
-        <MiniPill label="Owed in total" value={formatCurrency(ci.outstandingTotal)} tone="warning" />
-      </div>
-
-      {/* Two lists: overdue (act now) + due soon */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="glass-card rounded-2xl p-5">
-          <h3 className="flex items-center gap-2 font-display font-semibold">
-            <AlertTriangle className="size-4 text-destructive" /> Follow up — overdue
-          </h3>
-          {ci.overdue.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">No overdue customers — collections are on track.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border/60">
-              {ci.overdue.map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{r.customer}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {r.daysOverdue} {r.daysOverdue === 1 ? "day" : "days"} overdue
-                      {r.rep ? ` · ${r.rep}` : r.channel === "partner" ? " · partner" : ""}
-                      {r.lastPayment ? ` · last paid ${timeAgo(r.lastPayment)}` : " · no payments"}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-display font-semibold text-destructive">{formatCurrency(r.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="glass-card rounded-2xl p-5">
-          <h3 className="flex items-center gap-2 font-display font-semibold">
-            <Clock className="size-4 text-info" /> Coming due soon
-          </h3>
-          {ci.dueSoon.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">Nothing due in the near term.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border/60">
-              {ci.dueSoon.map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{r.customer}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {r.dueDate ? `due ${formatDate(r.dueDate)}` : "no due date"}
-                      {r.rep ? ` · ${r.rep}` : r.channel === "partner" ? " · partner" : ""}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-display font-semibold">{formatCurrency(r.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function MiniPill({ label, value, tone }: { label: string; value: string; tone: string }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-3">
-      <p className="truncate text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 font-display text-lg font-bold", {
-        "text-success": tone === "success",
-        "text-destructive": tone === "danger",
-        "text-warning": tone === "warning",
-        "text-info": tone === "info",
-      })}>{value}</p>
-    </div>
-  );
-}
 
 // ── Customer intelligence ────────────────────────────────────────────────────
 

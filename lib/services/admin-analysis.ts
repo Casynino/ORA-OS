@@ -3,7 +3,8 @@ import { EXPENSE_LABELS } from "@/lib/expense-categories";
 import type { ExpenseCategory } from "@prisma/client";
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  The shape of the business, for the CEO's home (/admin).
+//  The shape of the business, for the CEO's home (/admin) and Finance's home
+//  (/finance), which reads the same figures plus what was banked.
 //
 //  Same definitions as the Profit & Loss (lib/services/finance.ts), so the two
 //  pages can never disagree:
@@ -14,6 +15,7 @@ import type { ExpenseCategory } from "@prisma/client";
 //    · Money in ..... paid orders + partner payments + approved field cash sales
 //                     + approved field collections (owner capital kept apart)
 //    · Money out .... every expense, stock purchases included
+//    · Banked ....... cash deposits taken to the bank (by deposit date)
 //
 //  Every total is summed inside Postgres and grouped by Tanzania day (EAT,
 //  UTC+3), so a dashboard load moves a few hundred small rows, not every sale.
@@ -53,6 +55,8 @@ export type PeriodFigures = {
   capitalIn: number;
   /** Every expense, stock purchases included. */
   moneyOut: number;
+  /** Cash taken to the bank (cash deposits, by deposit date). Moves money, earns none. */
+  banked: number;
 };
 
 export type MonthPoint = {
@@ -65,9 +69,13 @@ export type MonthPoint = {
   moneyIn: number;
   moneyOut: number;
   net: number;
+  banked: number;
 };
 
-export type DayPoint = { key: string; label: string; revenue: number; profit: number; units: number };
+export type DayPoint = {
+  key: string; label: string; revenue: number; profit: number; units: number;
+  moneyIn: number; moneyOut: number; banked: number;
+};
 
 export type AdminAnalysis = {
   today: PeriodFigures & { label: string };
@@ -75,9 +83,14 @@ export type AdminAnalysis = {
   month: PeriodFigures & { label: string };
   lastMonth: PeriodFigures & { label: string };
   /** % change, this month against last; null when last month gives no fair base. */
-  growth: { revenue: number | null; grossProfit: number | null; opex: number | null; netProfit: number | null; units: number | null };
+  growth: {
+    revenue: number | null; grossProfit: number | null; opex: number | null; netProfit: number | null; units: number | null;
+    moneyIn: number | null; banked: number | null; creditRevenue: number | null;
+  };
   /** Today's revenue against the average of the recent days that had sales. */
   dailyAverage: { pct: number; avg: number; days: number } | null;
+  /** Today's customer money in against the recent days that had collections. */
+  collectAverage: { pct: number; avg: number; days: number } | null;
   months: MonthPoint[]; // last 12, oldest first
   unitsByYear: { label: string; thisYear: number | null; lastYear: number }[]; // Jan–Dec
   thisYear: number;
@@ -93,7 +106,7 @@ type MoneyDay = { d: string; kind: "in" | "capital" | "opex" | "stock"; v: numbe
 
 const emptyPeriod = (): PeriodFigures => ({
   revenue: 0, cashRevenue: 0, creditRevenue: 0, cost: 0, grossProfit: 0, units: 0,
-  opex: 0, netProfit: 0, moneyIn: 0, capitalIn: 0, moneyOut: 0,
+  opex: 0, netProfit: 0, moneyIn: 0, capitalIn: 0, moneyOut: 0, banked: 0,
 });
 
 /** Growth as a percentage — null from a zero base, or from a loss (a percentage of a negative is not an answer). */
@@ -113,7 +126,7 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
   const ms = pgTs(moneySince);
   const mo = pgTs(monthStart);
 
-  const [salesRows, moneyRows, spendRows, regionRows, repRows, productRows] = await Promise.all([
+  const [salesRows, moneyRows, spendRows, regionRows, repRows, productRows, depositRows] = await Promise.all([
     prisma.$queryRaw<SalesDay[]>`
       SELECT to_char(x.t, 'YYYY-MM-DD') AS d,
              SUM(x.rev)::float8 AS revenue, SUM(x.cost)::float8 AS cost,
@@ -216,6 +229,12 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
       HAVING SUM(x.rev) > 0
       ORDER BY value DESC
       LIMIT 6`,
+    // Cash taken to the bank, by the day it was banked.
+    prisma.$queryRaw<{ d: string; v: number }[]>`
+      SELECT to_char(c."depositDate" + interval '3 hours', 'YYYY-MM-DD') AS d, SUM(c.total)::float8 AS v
+      FROM "CashDeposit" c
+      WHERE c."depositDate" >= ${ms}::timestamp
+      GROUP BY 1`,
   ]);
 
   const sales = new Map(salesRows.map((r) => [r.d, r]));
@@ -225,6 +244,7 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
     cur[r.kind] += r.v;
     money.set(r.d, cur);
   }
+  const banked = new Map(depositRows.map((r) => [r.d, r.v]));
 
   /** Every figure for the days from..to (inclusive, "YYYY-MM-DD"). */
   const sumRange = (from: string, to: string): PeriodFigures => {
@@ -243,6 +263,7 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
       p.opex += v.opex;
       p.moneyOut += v.opex + v.stock;
     }
+    for (const [k, v] of banked) if (k >= from && k <= to) p.banked += v;
     p.cashRevenue = p.revenue - p.creditRevenue;
     p.grossProfit = p.revenue - p.cost;
     p.netProfit = p.grossProfit - p.opex;
@@ -282,6 +303,7 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
       moneyIn: p.moneyIn,
       moneyOut: p.moneyOut,
       net: p.moneyIn - p.moneyOut,
+      banked: p.banked,
     });
   }
 
@@ -303,12 +325,16 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
   for (let i = 29; i >= 0; i--) {
     const k = dayKey(y, m, d - i);
     const r = sales.get(k);
+    const mv = money.get(k);
     daily.push({
       key: k,
       label: new Date(`${k}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
       revenue: r?.revenue ?? 0,
       profit: r ? r.revenue - r.cost : 0,
       units: r?.units ?? 0,
+      moneyIn: mv?.in ?? 0,
+      moneyOut: mv ? mv.opex + mv.stock : 0,
+      banked: banked.get(k) ?? 0,
     });
   }
 
@@ -319,6 +345,13 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
   const dailyAverage =
     past.length >= 3 && avg > 0
       ? { pct: Math.round(((today.revenue - avg) / avg) * 100), avg, days: past.length }
+      : null;
+  // The same for customer money in (Finance's home).
+  const pastIn = daily.slice(0, -1).slice(-14).filter((p) => p.moneyIn > 0);
+  const avgIn = pastIn.length ? pastIn.reduce((a, p) => a + p.moneyIn, 0) / pastIn.length : 0;
+  const collectAverage =
+    pastIn.length >= 3 && avgIn > 0
+      ? { pct: Math.round(((today.moneyIn - avgIn) / avgIn) * 100), avg: avgIn, days: pastIn.length }
       : null;
 
   const spendTotal = spendRows.reduce((n, r) => n + (r._sum.amount ?? 0), 0);
@@ -342,8 +375,12 @@ export async function getAdminAnalysis(): Promise<AdminAnalysis> {
       opex: growthPct(month.opex, lastMonth.opex),
       netProfit: growthPct(month.netProfit, lastMonth.netProfit),
       units: growthPct(month.units, lastMonth.units),
+      moneyIn: growthPct(month.moneyIn, lastMonth.moneyIn),
+      banked: growthPct(month.banked, lastMonth.banked),
+      creditRevenue: growthPct(month.creditRevenue, lastMonth.creditRevenue),
     },
     dailyAverage,
+    collectAverage,
     months,
     unitsByYear,
     thisYear,
