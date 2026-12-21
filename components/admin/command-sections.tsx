@@ -4,7 +4,7 @@ import {
   Wallet, Banknote, CreditCard, TrendingUp, AlertTriangle, CalendarClock,
   Users, UserPlus, Building2, Star, ArrowRight, ShieldCheck, Clock,
 } from "lucide-react";
-import type { CollectionsIntelligence, CustomerIntelligence, TrendPoint } from "@/lib/services/intelligence";
+import type { CollectionsIntelligence, CustomerIntelligence } from "@/lib/services/intelligence";
 import type { HumanActivity } from "@/lib/activity-format";
 import { humanizeActivity } from "@/lib/activity-format";
 import { cn, formatCurrency, formatNumber, formatDate, timeAgo } from "@/lib/utils";
@@ -211,75 +211,6 @@ export function CustomerIntelligencePanel({ cust }: { cust: CustomerIntelligence
 }
 
 // ── Revenue & cash-flow trends (cash vs credit kept apart) ───────────────────
-
-export function RevenueTrends({ trends }: { trends: TrendPoint[] }) {
-  const maxRevenue = Math.max(1, ...trends.map((t) => t.totalRevenue));
-  const maxCollections = Math.max(1, ...trends.map((t) => t.collections));
-  const maxExpenses = Math.max(1, ...trends.map((t) => t.expenses));
-  return (
-    <section>
-      <SectionLabel>Trends · last 6 months</SectionLabel>
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Revenue — stacked cash vs credit */}
-        <div className="glass-card rounded-2xl p-5 sm:p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-semibold">Revenue trend</h3>
-            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-success" /> Cash</span>
-              <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-warning" /> Credit</span>
-            </div>
-          </div>
-          <div className="mt-5 flex h-36 items-end justify-between gap-2">
-            {trends.map((t) => {
-              const h = (t.totalRevenue / maxRevenue) * 100;
-              const cashH = t.totalRevenue > 0 ? (t.cashRevenue / t.totalRevenue) * 100 : 0;
-              return (
-                <div key={t.key} className="flex flex-1 flex-col items-center gap-1.5">
-                  <div className="flex w-full max-w-8 flex-1 items-end">
-                    <div className="flex w-full flex-col justify-end overflow-hidden rounded-md bg-muted" style={{ height: `${Math.max(h, 2)}%` }} title={`${t.label}: ${formatCurrency(t.totalRevenue)}`}>
-                      <div className="w-full bg-warning" style={{ height: `${100 - cashH}%` }} />
-                      <div className="w-full bg-success" style={{ height: `${cashH}%` }} />
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">{t.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        {/* Collection trend */}
-        <TrendBars title="Collection trend" trends={trends} pick={(t) => t.collections} max={maxCollections} barClass="bg-info" />
-        {/* Expense trend */}
-        <TrendBars title="Expense trend" trends={trends} pick={(t) => t.expenses} max={maxExpenses} barClass="bg-destructive" />
-      </div>
-    </section>
-  );
-}
-
-function TrendBars({
-  title, trends, pick, max, barClass,
-}: {
-  title: string; trends: TrendPoint[]; pick: (t: TrendPoint) => number; max: number; barClass: string;
-}) {
-  return (
-    <div className="glass-card rounded-2xl p-5 sm:p-6">
-      <h3 className="font-display text-sm font-semibold">{title}</h3>
-      <div className="mt-5 flex h-36 items-end justify-between gap-2">
-        {trends.map((t) => {
-          const v = pick(t);
-          return (
-            <div key={t.key} className="flex flex-1 flex-col items-center gap-1.5">
-              <div className="flex w-full max-w-8 flex-1 items-end">
-                <div className={cn("w-full rounded-t-md", barClass)} style={{ height: `${Math.max((v / max) * 100, v > 0 ? 3 : 0)}%` }} title={`${t.label}: ${formatCurrency(v)}`} />
-              </div>
-              <span className="text-[10px] text-muted-foreground">{t.label}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 // ── Humanized activity feed ──────────────────────────────────────────────────
 

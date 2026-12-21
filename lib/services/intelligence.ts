@@ -51,6 +51,8 @@ export type CollectionsIntelligence = {
   collectionRate: number; // 0–100, collected ÷ billed across all credit
   dueSoon: CollectionRow[]; // soonest-due first
   overdue: CollectionRow[]; // most-overdue first
+  /** What is owed, by how late it is — adds up to outstandingTotal. */
+  aging: { key: "current" | "late30" | "late60" | "late60plus"; label: string; value: number; count: number }[];
 };
 
 export async function getCollectionsIntelligence(): Promise<CollectionsIntelligence> {
@@ -155,6 +157,18 @@ export async function getCollectionsIntelligence(): Promise<CollectionsIntellige
   const collected = (fieldBilled._sum.amountPaid ?? 0) + (partnerBilled._sum.amountPaid ?? 0);
   const collectionRate = billed > 0 ? Math.round((collected / billed) * 100) : 100;
 
+  const aging: CollectionsIntelligence["aging"] = [
+    { key: "current", label: "Not due yet", value: 0, count: 0 },
+    { key: "late30", label: "1–30 days late", value: 0, count: 0 },
+    { key: "late60", label: "31–60 days late", value: 0, count: 0 },
+    { key: "late60plus", label: "Over 60 days late", value: 0, count: 0 },
+  ];
+  for (const r of rows) {
+    const b = !r.overdueFlag ? aging[0] : r.daysOverdue <= 30 ? aging[1] : r.daysOverdue <= 60 ? aging[2] : aging[3];
+    b.value += r.amount;
+    b.count += 1;
+  }
+
   const dueSoon = rows
     .filter((r) => !r.overdueFlag && r.dueDate && r.dueDate >= now && r.dueDate <= monthEnd)
     .sort((a, b) => (a.dueDate!.getTime() - b.dueDate!.getTime()))
@@ -177,6 +191,7 @@ export async function getCollectionsIntelligence(): Promise<CollectionsIntellige
     collectionRate,
     dueSoon,
     overdue,
+    aging,
   };
 }
 
@@ -285,72 +300,3 @@ export async function getCustomerIntelligence(): Promise<CustomerIntelligence> {
   };
 }
 
-// ── Trends (6 months, cash vs credit kept apart) ─────────────────────────────
-
-export type TrendPoint = {
-  key: string;
-  label: string;
-  cashRevenue: number;
-  creditRevenue: number;
-  totalRevenue: number;
-  collections: number;
-  expenses: number;
-};
-
-export async function getBusinessTrends(months = 6): Promise<TrendPoint[]> {
-  const { y, m } = eatNow();
-  const spanStart = eatMidnightUTC(y, m - (months - 1), 1);
-
-  const buckets: TrendPoint[] = [];
-  for (let i = months - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(y, m - i, 1));
-    buckets.push({
-      key: `${d.getUTCFullYear()}-${d.getUTCMonth()}`,
-      label: d.toLocaleString("en-US", { month: "short", timeZone: "UTC" }),
-      cashRevenue: 0, creditRevenue: 0, totalRevenue: 0, collections: 0, expenses: 0,
-    });
-  }
-  const idx = new Map(buckets.map((b, i) => [b.key, i]));
-  const keyOf = (date: Date) => {
-    const e = new Date(date.getTime() + EAT_OFFSET_MS);
-    return `${e.getUTCFullYear()}-${e.getUTCMonth()}`;
-  };
-  const add = (date: Date | null, field: keyof TrendPoint, v: number) => {
-    if (!date) return;
-    const i = idx.get(keyOf(date));
-    if (i === undefined) return;
-    (buckets[i][field] as number) += v;
-  };
-
-  const [fieldSales, partnerOrders, payments, fieldPayments, expenses] = await Promise.all([
-    prisma.fieldSale.findMany({
-      where: { voided: false, financeStatus: "APPROVED", isOpeningBalance: false, createdAt: { gte: spanStart } },
-      select: { type: true, total: true, createdAt: true },
-    }),
-    prisma.request.findMany({
-      where: { status: "FULFILLED", fulfilledAt: { gte: spanStart } },
-      select: { paymentType: true, totalAmount: true, fulfilledAt: true },
-    }),
-    prisma.payment.findMany({ where: { createdAt: { gte: spanStart } }, select: { amount: true, createdAt: true } }),
-    prisma.fieldPayment.findMany({
-      where: { financeStatus: "APPROVED", sale: { voided: false }, createdAt: { gte: spanStart } },
-      select: { amount: true, createdAt: true },
-    }),
-    prisma.expense.findMany({ where: { expenseDate: { gte: spanStart } }, select: { amount: true, expenseDate: true } }),
-  ]);
-
-  for (const s of fieldSales) {
-    add(s.createdAt, s.type === "CASH" ? "cashRevenue" : "creditRevenue", s.total);
-    add(s.createdAt, "totalRevenue", s.total);
-  }
-  for (const o of partnerOrders) {
-    const amt = o.totalAmount ?? 0;
-    add(o.fulfilledAt, o.paymentType === "IMMEDIATE" ? "cashRevenue" : "creditRevenue", amt);
-    add(o.fulfilledAt, "totalRevenue", amt);
-  }
-  for (const p of payments) add(p.createdAt, "collections", p.amount);
-  for (const p of fieldPayments) add(p.createdAt, "collections", p.amount);
-  for (const e of expenses) add(e.expenseDate, "expenses", e.amount);
-
-  return buckets;
-}

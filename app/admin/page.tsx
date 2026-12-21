@@ -8,20 +8,17 @@ import { getOperationalFund } from "@/lib/services/operational-fund";
 import {
   getCollectionsIntelligence,
   getCustomerIntelligence,
-  getBusinessTrends,
 } from "@/lib/services/intelligence";
-import {
-  BusinessHealth,
-  EXEC_ACTIONS,
-  OperationsStatus,
-  RevenueCollectionOverview,
-  InventoryOverview,
-  SalesPerformance,
-  ProductPerformance,
-} from "@/components/admin/ceo-overview";
+import { getAdminAnalysis } from "@/lib/services/admin-analysis";
+import { EXEC_ACTIONS, OperationsStatus, ProductPerformance } from "@/components/admin/ceo-overview";
 import { AttentionCenter, type AttnItem } from "@/components/admin/attention-center";
 import { ActionPills } from "@/components/ui/action-pills";
-import { RevenueTrends, HumanActivityFeed, CustomerIntelligencePanel } from "@/components/admin/command-sections";
+import { HumanActivityFeed, CustomerIntelligencePanel } from "@/components/admin/command-sections";
+import {
+  AccountsCard, TodayBusiness, MonthAgainst, ShapeOfBusiness, MoneyAndCredit, SpendAndUnits,
+  InventoryCard, TrendAndLeaders,
+} from "@/components/admin/home-sections";
+import { PeriodStrip } from "@/components/admin/home-charts";
 import { AddExpenseButton, IssueFundsButton, AddCapitalButton } from "@/components/admin/finance-forms";
 import { getSelectableAccounts } from "@/lib/services/accounts";
 import { getSelectableCategories } from "@/lib/services/categories";
@@ -34,13 +31,13 @@ export const dynamic = "force-dynamic";
 export default async function AdminCommandCenter() {
   const me = await requireRole("ADMIN");
 
-  const [d, fin, collections, customers, trends, opFund, accounts, categories, fundCategories, expenseClaimStats, pettyPendingAgg, pendingSaleGroups, pendingCollAgg, lastPaidPayroll, meUser] =
+  const [d, fin, collections, customers, analysis, opFund, accounts, categories, fundCategories, expenseClaimStats, pettyPendingAgg, pendingSaleGroups, pendingCollAgg, lastPaidPayroll, meUser] =
     await Promise.all([
       getCommandCenter(),
       getFinanceOverview("month"),
       getCollectionsIntelligence(),
       getCustomerIntelligence(),
-      getBusinessTrends(),
+      getAdminAnalysis(),
       getOperationalFund(),
       getSelectableAccounts(),
       getSelectableCategories(),
@@ -99,9 +96,14 @@ export default async function AdminCommandCenter() {
 
   const latestPayrollTotal = lastPaidPayroll?.items.reduce((s, i) => s + i.net, 0) ?? 0;
 
+  const todayLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Dar_es_Salaam" });
+  const strip = (p: typeof analysis.today) => ({
+    revenue: p.revenue, cashRevenue: p.cashRevenue, creditRevenue: p.creditRevenue, grossProfit: p.grossProfit, units: p.units,
+  });
+
   return (
     <div className="space-y-6">
-      {/* ── 1 · Welcome banner (no numbers — they live in Business health) ── */}
+      {/* ── 1 · Welcome banner (no numbers — they live below) ── */}
       <DashboardHero
         name={firstName}
         role="Director (MD)"
@@ -121,49 +123,37 @@ export default async function AdminCommandCenter() {
         items={EXEC_ACTIONS}
       />
 
-      {/* ── 3 · Needs your attention — alerts + finance sign-off, one bounded panel ── */}
+      {/* ── 3 · Needs your attention — one quiet box, one line per item ── */}
       <AttentionCenter items={attnItems} />
 
-      {/* ── 2 · Business health summary ── */}
-      <BusinessHealth
-        cashAvailable={fin.position.businessCapital}
-        outstandingCredit={collections.outstandingTotal}
-        revenueMonth={d.sales.month.revenue}
-        netProfit={fin.window.netProfit}
+      {/* ── 4 · The money: what is available and where it sits ── */}
+      <AccountsCard total={fin.position.businessCapital} accounts={accounts} />
+
+      {/* ── 5 · Today's business — six small cards ── */}
+      <TodayBusiness a={analysis} />
+
+      {/* ── 6 · The running total: today, this week or this month ── */}
+      <PeriodStrip
+        periods={[
+          { key: "today", tab: "Today", heading: "Today", when: todayLabel, ...strip(analysis.today) },
+          { key: "week", tab: "This week", heading: "This week", when: analysis.week.label, ...strip(analysis.week) },
+          { key: "month", tab: "This month", heading: `This month · ${analysis.month.label}`, when: "From the 1st to today", ...strip(analysis.month) },
+        ]}
       />
 
-      {/* ── 4 · Revenue & collection overview ── */}
-      <RevenueCollectionOverview
-        cashRevenue={d.sales.month.cashRevenue}
-        creditRevenue={d.sales.month.creditRevenue}
-        collectedMonth={d.finance.collectionsMonth}
-        collectionRate={collections.collectionRate}
-        dueThisWeek={collections.dueThisWeek}
-        overdueTotal={collections.overdueTotal}
-        overdueCount={collections.overdueCount}
-        activeCreditCustomers={collections.activeCreditCustomers}
-        goodPayers={collections.goodPayers}
-        atRiskCustomers={collections.atRiskCustomers}
-      />
+      {/* ── 7 · The shape of the business: the month against the last, and why ── */}
+      <MonthAgainst a={analysis} owed={collections.outstandingTotal} overdue={collections.overdueTotal} />
+      <ShapeOfBusiness a={analysis} owed={collections.outstandingTotal} overdue={collections.overdueTotal} />
+      <MoneyAndCredit a={analysis} c={collections} collectedMonth={d.finance.collectionsMonth} />
+      <SpendAndUnits a={analysis} />
 
-      {/* ── 5 · Inventory overview (value + every location incl. on-credit) ── */}
-      <InventoryOverview totalValue={fin.position.stockValue} inv={d.inventory} />
+      {/* ── 8 · Inventory · where every unit is ── */}
+      <InventoryCard value={fin.position.stockValue} sellingValue={fin.position.stockPotentialRevenue} inv={d.inventory} soldThisMonth={analysis.month.units} />
 
-      {/* ── 6 · Sales performance ── */}
-      <SalesPerformance
-        today={d.sales.today}
-        week={d.sales.week}
-        avgSale={d.sales.avgOrderValue}
-        topPartner={d.sales.topPartner}
-      />
+      {/* ── 9 · Trend + who carries the month (region, reps, products) ── */}
+      <TrendAndLeaders a={analysis} />
 
-      {/* ── 6b · Operations · at a glance (the pipeline the CEO oversees) ── */}
-      <OperationsStatus ops={o} />
-
-      {/* ── 6c · Customer intelligence (who ORA sells to — types + top customers) ── */}
-      <CustomerIntelligencePanel cust={customers} />
-
-      {/* ── 7 · Product performance (visual — best / slow / low / returned / requested) ── */}
+      {/* ── 10 · Product performance (visual — best / slow / low / returned / requested) ── */}
       <ProductPerformance
         best={d.productPerformance.best}
         slow={d.productPerformance.slow}
@@ -172,7 +162,13 @@ export default async function AdminCommandCenter() {
         requested={d.productPerformance.requested}
       />
 
-      {/* ── 8 · Financial activity + oversight ── */}
+      {/* ── 11 · Customer intelligence (who ORA sells to — types + top customers) ── */}
+      <CustomerIntelligencePanel cust={customers} />
+
+      {/* ── 12 · Operations · at a glance (the pipeline the CEO oversees) ── */}
+      <OperationsStatus ops={o} />
+
+      {/* ── 13 · Financial activity + oversight ── */}
       <section>
         <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Financial activity</p>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -203,9 +199,6 @@ export default async function AdminCommandCenter() {
           </div>
         </div>
       </section>
-
-      {/* ── 9 · Charts & trends ── */}
-      <RevenueTrends trends={trends} />
     </div>
   );
 }

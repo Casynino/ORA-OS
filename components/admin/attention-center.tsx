@@ -1,12 +1,12 @@
-"use client";
+import Link from "next/link";
+import { ChevronRight, CircleCheck } from "lucide-react";
+import { cn, formatCurrency } from "@/lib/utils";
 
-import { useMemo } from "react";
-import { formatCurrency } from "@/lib/utils";
-import { AttentionPanel, type AttentionPanelItem, type AttentionTab } from "@/components/ui/attention-panel";
-
-// The CEO's "Needs your attention": credit alerts, low stock and the finance sign-off pipeline, shown
-// in the one small shared panel (components/ui/attention-panel.tsx) — three rows in view, the rest a
-// scroll away, so a busy day can't push the rest of the dashboard out of view.
+// The CEO's "Needs your attention", the ZELab way (Nino, 21 Dec 2026): one quiet
+// box, one line per item — a dot for urgency, the words, the amount, an arrow —
+// and nothing on top of it (no heading, pills, icon tiles or second line). Three
+// rows show; the rest scroll inside the box, so a busy day never pushes the
+// dashboard down. The reason for an item is its tooltip.
 
 export type AttnCategory = "overdue" | "dueSoon" | "signoff" | "funds" | "stock";
 export type AttnTone = "danger" | "warning" | "info";
@@ -22,41 +22,45 @@ export type AttnItem = {
   href: string;
 };
 
-// Pill order is also the priority order: overdue money → sign-offs → fund requests → due soon → low stock.
-const TABS: AttentionTab[] = [
-  { key: "overdue", label: "Overdue" },
-  { key: "signoff", label: "Sign-offs" },
-  { key: "funds", label: "Fund requests" },
-  { key: "dueSoon", label: "Due soon" },
-  { key: "stock", label: "Low stock" },
-];
-const PRIORITY = Object.fromEntries(TABS.map((t, i) => [t.key, i])) as Record<AttnCategory, number>;
+// Priority order: overdue money → sign-offs → fund requests → due soon → low stock.
+const PRIORITY: Record<AttnCategory, number> = { overdue: 0, signoff: 1, funds: 2, dueSoon: 3, stock: 4 };
+const DOT: Record<AttnTone, string> = { danger: "bg-destructive", warning: "bg-warning", info: "bg-warning" };
+const ROWS = 3;
+const ROW_PX = 44;
 
 export function AttentionCenter({ items }: { items: AttnItem[] }) {
-  const rows = useMemo<AttentionPanelItem[]>(
-    () =>
-      [...items]
-        .sort((a, b) => PRIORITY[a.category] - PRIORITY[b.category])
-        .map((i) => ({
-          id: i.key,
-          group: i.category,
-          tone: i.tone,
-          icon: i.iconKey,
-          title: i.label,
-          detail: i.hint,
-          main: i.amount != null ? formatCurrency(i.amount) : undefined,
-          href: i.href,
-        })),
-    [items],
-  );
-  const hasSignoff = items.some((i) => i.category === "signoff");
-
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/40 px-3.5 py-2.5 text-[13px] text-muted-foreground">
+        <CircleCheck className="size-3.5 shrink-0 text-success" /> All clear. Nothing is waiting on you.
+      </div>
+    );
+  }
+  const rows = [...items].sort((a, b) => PRIORITY[a.category] - PRIORITY[b.category]);
   return (
-    <AttentionPanel
-      items={rows}
-      tabs={TABS}
-      empty="All clear — nothing needs your attention right now."
-      action={hasSignoff ? { label: "Review all", href: "/admin/sales-approvals" } : undefined}
-    />
+    <section aria-label="Needs your attention" className="overflow-hidden rounded-xl border border-border/70 bg-card/40 backdrop-blur-sm">
+      <h2 className="sr-only">Needs your attention</h2>
+      <div className="overflow-y-auto" style={{ maxHeight: ROWS * ROW_PX }}>
+        <ul className="divide-y divide-border/60">
+          {rows.map((i) => (
+            <li key={i.key}>
+              <Link
+                href={i.href}
+                title={i.hint}
+                className="flex h-11 items-center gap-2.5 px-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
+              >
+                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[i.tone])} />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{i.label}</span>
+                {i.amount != null && <span className="shrink-0 text-[13px] font-semibold tabular-nums">{formatCurrency(i.amount)}</span>}
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {rows.length > ROWS && (
+        <div className="border-t border-border/60 py-1.5 text-center text-[11px] text-muted-foreground">scroll for {rows.length - ROWS} more</div>
+      )}
+    </section>
   );
 }
