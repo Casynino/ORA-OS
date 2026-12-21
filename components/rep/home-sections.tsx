@@ -28,14 +28,14 @@ const COLLECTED = "hsl(var(--info))";
 
 export function CreditToCollect({ a }: { a: RepAnalysis }) {
   const o = a.owed;
-  const balances = o.aging.reduce((n, b) => n + b.count, 0);
+  const unpaid = o.aging.reduce((n, b) => n + b.count, 0);
   return (
     <RingCard
       href="/rep/collections"
       title="Credit to collect"
       value={formatCurrency(o.total)}
       sub={o.total > 0 ? "what your customers owe you" : "Your customers owe nothing right now"}
-      center={{ value: formatNumber(balances), label: balances === 1 ? "sale to collect" : "sales to collect" }}
+      center={unpaid > 0 ? { value: formatNumber(unpaid), label: unpaid === 1 ? "unpaid sale" : "unpaid sales" } : undefined}
       parts={o.aging.map((b) => ({ key: b.key, label: b.label, value: b.value, color: AGE_COLOR[b.key] }))}
     />
   );

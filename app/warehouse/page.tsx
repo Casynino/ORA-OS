@@ -1,42 +1,40 @@
-import Link from "next/link";
-import {
-  Package,
-  Boxes,
-  Truck,
-  PackagePlus,
-  Undo2,
-  ArrowLeftRight,
-  ClipboardList,
-  CheckCircle2,
-  ArrowDownToLine,
-  Clock,
-  Users,
-  Activity as ActivityIcon,
-  ClipboardCheck,
-  ChevronRight,
-} from "lucide-react";
+import { Package, PackagePlus, ClipboardList, Truck, ArrowLeftRight, Undo2, Boxes } from "lucide-react";
 import { requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
-import { Reveal } from "@/components/ui/reveal";
+import { getWarehouseAnalysis } from "@/lib/services/warehouse-analysis";
 import { DashboardHero } from "@/components/ui/dashboard-hero";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatCard } from "@/components/ui/stat-card";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { cn } from "@/lib/utils";
-import { formatNumber, humanize, timeAgo } from "@/lib/utils";
+import { ActionPills, type ActionPill } from "@/components/ui/action-pills";
+import { AttentionCenter, type AttnItem } from "@/components/admin/attention-center";
+import {
+  InAndOut, MovesDaily, MovesMonth, Queues, StockOnHand, TodayMoves, WarehouseActivity, type ActivityRow,
+} from "@/components/warehouse/home-sections";
+import { formatNumber, humanize } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 const MOVE_LABEL: Record<string, string> = {
-  ASSIGNED: "Reserved for order",
-  DISTRIBUTED: "Dispatched to partner",
-  RESTOCKED: "Returned to warehouse",
+  ASSIGNED: "Issued",
+  DISTRIBUTED: "Dispatched",
+  RESTOCKED: "Back on the shelf",
   INBOUND: "Stock received",
   ADJUSTMENT: "Stock adjusted",
 };
 
+const ACTIONS: ActionPill[] = [
+  { href: "/warehouse/rep-requests", label: "Rep requests", short: "Reps", icon: ClipboardList, tone: "brand" },
+  { href: "/warehouse/orders", label: "Partner orders", short: "Orders", icon: Truck, tone: "violet" },
+  { href: "/warehouse/receive", label: "Receive stock", short: "Receive", icon: PackagePlus, tone: "success" },
+  { href: "/warehouse/transfers", label: "Transfers", short: "Transfers", icon: ArrowLeftRight, tone: "info" },
+  { href: "/warehouse/returns", label: "Returns", short: "Returns", icon: Undo2, tone: "warning" },
+  { href: "/warehouse/inventory", label: "Inventory", short: "Inventory", icon: Boxes, tone: "brand" },
+];
+
+/**
+ * The warehouse home, in the CEO home's arrangement (Nino, 21 Dec 2026): what
+ * needs doing, the stock on the shelves, today, the month, the charts and the
+ * queues. Stock only, in pieces and cartons: no money anywhere.
+ */
 export default async function WarehouseOverviewPage() {
   const session = await requireRole("WAREHOUSE");
   const me = await prisma.user.findUnique({
@@ -58,341 +56,125 @@ export default async function WarehouseOverviewPage() {
 
   const wh = me.warehouse;
   const whName = wh.name;
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
 
-  const [
-    stock,
-    orders,
-    pendingRepRequests,
-    awaitingPickup,
-    transfersIn,
-    returns,
-    receivedTodayAgg,
-    movements,
-    transfers,
-  ] = await Promise.all([
-    prisma.warehouseStock.findMany({
-      where: { warehouseId: wh.id },
-      include: { product: { select: { name: true, unitsPerCarton: true } } },
-      orderBy: { onHand: "asc" },
-    }),
-    prisma.request.findMany({
-      where: {
-        warehouseName: whName,
-        status: { in: ["APPROVED", "IN_TRANSIT", "FULFILLED"] },
-        // Only payment-cleared orders ever reach the warehouse view.
-        paymentStatus: { in: ["PAID", "OUTSTANDING"] },
-      },
-      select: { id: true, status: true, fulfilledAt: true },
-    }),
-    // Rep requests waiting for review — any warehouse can approve.
-    prisma.repStockRequest.count({ where: { status: "PENDING" } }),
-    // Prepared rep requests waiting for the rep to collect here.
-    prisma.repStockRequest.count({
-      where: { status: "READY", warehouseId: wh.id },
-    }),
-    prisma.warehouseTransfer.findMany({
-      where: { toId: wh.id },
-      select: { status: true },
-    }),
-    prisma.returnRequest.findMany({
-      where: { warehouseName: whName },
-      select: { status: true },
-    }),
-    prisma.stockMovement.aggregate({
-      where: {
-        type: "INBOUND",
-        warehouseName: whName,
-        createdAt: { gte: startOfToday },
-      },
-      _sum: { quantity: true },
-    }),
-    prisma.stockMovement.findMany({
-      where: { warehouseName: whName },
-      take: 8,
-      orderBy: { createdAt: "desc" },
-      include: {
-        product: { select: { name: true } },
-        createdBy: { select: { name: true } },
-      },
-    }),
-    prisma.warehouseTransfer.findMany({
-      where: { OR: [{ fromId: wh.id }, { toId: wh.id }] },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      include: { from: { select: { name: true } }, to: { select: { name: true } }, items: true },
-    }),
-  ]);
+  const [a, stock, pendingRepRequests, awaitingPickup, toDispatch, incomingTransfers, returnsToInspect, repQueue, orderQueue, movements, transfers] =
+    await Promise.all([
+      getWarehouseAnalysis(whName),
+      prisma.warehouseStock.findMany({
+        where: { warehouseId: wh.id },
+        include: { product: { select: { name: true, unitsPerCarton: true } } },
+      }),
+      // Rep requests waiting for review — any warehouse can approve.
+      prisma.repStockRequest.count({ where: { status: "PENDING" } }),
+      // Packed here, waiting for the rep to collect.
+      prisma.repStockRequest.count({ where: { status: "READY", warehouseId: wh.id } }),
+      // Only payment-cleared orders ever reach the warehouse.
+      prisma.request.count({ where: { warehouseName: whName, status: "APPROVED", paymentStatus: { in: ["PAID", "OUTSTANDING"] } } }),
+      prisma.warehouseTransfer.count({ where: { toId: wh.id, status: "IN_TRANSIT" } }),
+      prisma.returnRequest.count({ where: { warehouseName: whName, status: "IN_TRANSIT" } }),
+      prisma.repStockRequest.findMany({
+        where: { OR: [{ status: "PENDING" }, { status: "READY", warehouseId: wh.id }] },
+        orderBy: { createdAt: "asc" },
+        take: 6,
+        select: { id: true, code: true, status: true, createdAt: true, preparedAt: true, rep: { select: { name: true } }, items: { select: { quantity: true } } },
+      }),
+      prisma.request.findMany({
+        where: { warehouseName: whName, status: "APPROVED", paymentStatus: { in: ["PAID", "OUTSTANDING"] } },
+        orderBy: { createdAt: "asc" },
+        take: 6,
+        select: { id: true, code: true, createdAt: true, requester: { select: { name: true } }, items: { select: { quantity: true } } },
+      }),
+      prisma.stockMovement.findMany({
+        where: { warehouseName: whName },
+        take: 8,
+        orderBy: { createdAt: "desc" },
+        include: { product: { select: { name: true } }, createdBy: { select: { name: true } } },
+      }),
+      prisma.warehouseTransfer.findMany({
+        where: { OR: [{ fromId: wh.id }, { toId: wh.id }] },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        include: { from: { select: { name: true } }, to: { select: { name: true } }, items: { select: { quantity: true } } },
+      }),
+    ]);
 
-  // Operational counts — no money anywhere.
-  const lowStock = stock.filter((r) => r.onHand <= r.minLevel);
-  const totalOnHand = stock.reduce((s, r) => s + r.onHand, 0);
-  const totalReserved = stock.reduce((s, r) => s + r.reserved, 0);
-  const toDispatch = orders.filter((o) => o.status === "APPROVED").length;
-  const outForDelivery = orders.filter((o) => o.status === "IN_TRANSIT").length;
-  const dispatchedToday = orders.filter(
-    (o) => o.status === "FULFILLED" && o.fulfilledAt && o.fulfilledAt >= startOfToday,
-  ).length;
-  const incomingTransfers = transfersIn.filter((t) => t.status === "IN_TRANSIT").length;
-  const returnsToInspect = returns.filter((r) => r.status === "IN_TRANSIT").length;
-  const receivedToday = receivedTodayAgg._sum.quantity ?? 0;
+  const out = stock.filter((r) => r.onHand <= 0);
+  const low = stock.filter((r) => r.onHand > 0 && r.onHand <= r.minLevel);
+  const pl = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
-  const tiles = [
-    { label: "Pending rep requests", count: pendingRepRequests, href: "/warehouse/rep-requests", icon: ClipboardList, accent: "warning" as const },
-    { label: "Awaiting rep pickup", count: awaitingPickup, href: "/warehouse/rep-requests", icon: Clock, accent: "info" as const },
-    { label: "Partner orders to dispatch", count: toDispatch, href: "/warehouse/orders", icon: Truck, accent: "warning" as const },
-    { label: "Out for delivery", count: outForDelivery, href: "/warehouse/orders", icon: ClipboardList, accent: "info" as const },
-    { label: "Returns to inspect", count: returnsToInspect, href: "/warehouse/returns", icon: Undo2, accent: "warning" as const },
-    { label: "Incoming transfers", count: incomingTransfers, href: "/warehouse/transfers", icon: ArrowDownToLine, accent: "info" as const },
-    { label: "Received today", count: receivedToday, href: "/warehouse/receive", icon: PackagePlus, accent: "success" as const },
-    { label: "Dispatched today", count: dispatchedToday, href: "/warehouse/orders", icon: CheckCircle2, accent: "success" as const },
-  ];
+  // ── Needs your attention: one quiet line per thing waiting on the warehouse ──
+  const attnItems: AttnItem[] = [];
+  if (out.length > 0)
+    attnItems.push({ key: "out", category: "overdue", iconKey: "stock", tone: "danger", label: `${pl(out.length, "product", "products")} out of stock`, hint: out.map((r) => r.product.name).join(", "), amount: null, href: "/warehouse/receive" });
+  if (pendingRepRequests > 0)
+    attnItems.push({ key: "reps", category: "signoff", iconKey: "collect", tone: "warning", label: `${pl(pendingRepRequests, "rep request", "rep requests")} to review`, hint: "approve and pack them for collection", amount: null, href: "/warehouse/rep-requests" });
+  if (toDispatch > 0)
+    attnItems.push({ key: "orders", category: "signoff", iconKey: "stock", tone: "warning", label: `${pl(toDispatch, "partner order", "partner orders")} to dispatch`, hint: "paid or cleared, ready to go out", amount: null, href: "/warehouse/orders" });
+  if (returnsToInspect > 0)
+    attnItems.push({ key: "returns", category: "signoff", iconKey: "stock", tone: "warning", label: `${pl(returnsToInspect, "return", "returns")} to inspect`, hint: "check them and put good stock back", amount: null, href: "/warehouse/returns" });
+  if (awaitingPickup > 0)
+    attnItems.push({ key: "pickup", category: "funds", iconKey: "collect", tone: "info", label: `${pl(awaitingPickup, "rep", "reps")} to collect here`, hint: "packed and waiting for the rep", amount: null, href: "/warehouse/rep-requests" });
+  if (incomingTransfers > 0)
+    attnItems.push({ key: "transfers", category: "dueSoon", iconKey: "stock", tone: "info", label: `${pl(incomingTransfers, "transfer", "transfers")} on the way in`, hint: "receive them when they arrive", amount: null, href: "/warehouse/transfers" });
+  if (low.length > 0)
+    attnItems.push({ key: "low", category: "stock", iconKey: "stock", tone: "warning", label: `${pl(low.length, "product", "products")} running low`, hint: low.map((r) => r.product.name).join(", "), amount: null, href: "/warehouse/inventory" });
 
-  const tasks = [
-    { label: "Rep requests to review", count: pendingRepRequests, href: "/warehouse/rep-requests", icon: ClipboardList },
-    { label: "Reps awaiting pickup", count: awaitingPickup, href: "/warehouse/rep-requests", icon: Users },
-    { label: "Orders to dispatch", count: toDispatch, href: "/warehouse/orders", icon: Truck },
-    { label: "Orders out for delivery", count: outForDelivery, href: "/warehouse/orders", icon: ClipboardList },
-    { label: "Incoming transfers to receive", count: incomingTransfers, href: "/warehouse/transfers", icon: ArrowDownToLine },
-    { label: "Returns to inspect", count: returnsToInspect, href: "/warehouse/returns", icon: Undo2 },
-  ].filter((t) => t.count > 0);
+  const sum = (items: { quantity: number }[]) => items.reduce((n, i) => n + i.quantity, 0);
 
-  // Activity feed (transfers + movements at this warehouse).
-  type Entry = { id: string; label: string; sub: string; time: Date; status?: string };
-  const activity: Entry[] = [
+  const activity: ActivityRow[] = [
     ...transfers.map((t) => ({
       id: t.id,
-      label: t.fromId === wh.id ? `Transfer out → ${t.to.name}` : `Transfer in ← ${t.from.name}`,
-      sub: `${t.code} · ${t.items.reduce((s, i) => s + i.quantity, 0)} units`,
+      label: t.fromId === wh.id ? `Transfer out to ${t.to.name}` : `Transfer in from ${t.from.name}`,
+      sub: `${t.code} · ${formatNumber(sum(t.items))} pcs`,
       time: t.createdAt,
       status: t.status,
     })),
     ...movements.map((m) => ({
       id: m.id,
-      label: MOVE_LABEL[m.type] ?? humanize(m.type),
-      sub: `${m.product.name} · ${formatNumber(m.quantity)} · ${m.createdBy.name}`,
+      label: `${MOVE_LABEL[m.type] ?? humanize(m.type)} · ${m.product.name}`,
+      sub: `${formatNumber(m.quantity)} pcs · ${m.createdBy.name}`,
       time: m.createdAt,
     })),
   ]
-    .sort((a, b) => b.time.getTime() - a.time.getTime())
+    .sort((x, y) => y.time.getTime() - x.time.getTime())
     .slice(0, 8);
 
-  const naturalList = (items: string[]) =>
-    items.length <= 1
-      ? items[0] ?? ""
-      : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-
-  const work: string[] = [];
-  if (pendingRepRequests) work.push(`${pendingRepRequests} rep request${pendingRepRequests > 1 ? "s" : ""} to review`);
-  if (toDispatch) work.push(`${toDispatch} order${toDispatch > 1 ? "s" : ""} to dispatch`);
-  if (awaitingPickup) work.push(`${awaitingPickup} pickup${awaitingPickup > 1 ? "s" : ""} waiting`);
-  if (returnsToInspect) work.push(`${returnsToInspect} return${returnsToInspect > 1 ? "s" : ""} to inspect`);
-
-  let summary: string;
-  if (work.length > 0) {
-    summary = `You've got ${naturalList(work)} to keep moving today.`;
-    if (dispatchedToday > 0) summary += ` ${dispatchedToday} already dispatched — nice work.`;
-  } else if (lowStock.length > 0) {
-    summary = `All clear on orders. Keep an eye on ${lowStock.length} item${lowStock.length > 1 ? "s" : ""} running low.`;
-  } else {
-    summary = "You're all caught up — the warehouse is running clean.";
-  }
-
   return (
-    <div className="space-y-7">
-      <DashboardHero
-        name={me.name?.split(" ")[0] ?? "Team"}
-        role={`${whName}${me.position ? ` · ${me.position}` : ""}`}
-        picture="purple"
-        note={summary}
+    <div className="space-y-6">
+      {/* ── 1 · Welcome banner (no numbers — they live below) ── */}
+      <DashboardHero name={me.name?.split(" ")[0] ?? "Team"} role={`${whName}${me.position ? ` · ${me.position}` : ""}`} picture="purple" />
+
+      {/* ── 2 · Shortcuts ── */}
+      <ActionPills items={ACTIONS} />
+
+      {/* ── 3 · Needs your attention ── */}
+      <AttentionCenter items={attnItems} />
+
+      {/* ── 4 · Stock on the shelves ── */}
+      <StockOnHand
+        rows={stock.map((r) => ({ id: r.id, name: r.product.name, onHand: r.onHand, reserved: r.reserved, minLevel: r.minLevel, perCarton: r.product.unitsPerCarton || 24 }))}
       />
 
-      {/* Available stock — the first thing the warehouse sees on open. */}
-      <Reveal>
-        <Card className="glass-card">
-          <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-            <CardTitle className="flex items-center gap-2">
-              <Boxes className="size-4" /> Available stock
-            </CardTitle>
-            <div className="flex shrink-0 items-center gap-2">
-              <Link
-                href="/warehouse/receive"
-                className={cn(buttonVariants({ size: "sm", variant: "outline" }), "rounded-full")}
-              >
-                <PackagePlus className="size-3.5" /> Receive
-              </Link>
-              <Link
-                href="/warehouse/inventory"
-                className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "rounded-full")}
-              >
-                Full inventory <ChevronRight className="size-3.5" />
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {stock.length === 0 ? (
-              <EmptyState icon={Boxes} title="No stock yet" description="Receive stock to get started." />
-            ) : (
-              <>
-                <p className="mb-3 text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">{formatNumber(totalOnHand)}</span>{" "}
-                  units on hand across {stock.length} product{stock.length > 1 ? "s" : ""}
-                  {totalReserved > 0 && <> · {formatNumber(totalReserved)} reserved for pickup</>}
-                  {lowStock.length > 0 && (
-                    <>
-                      {" · "}
-                      <span className="font-medium text-warning">{lowStock.length} running low</span>
-                    </>
-                  )}
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {stock.map((r) => {
-                    const perCarton = r.product.unitsPerCarton || 24;
-                    const cartons = Math.floor(r.onHand / perCarton);
-                    const loose = r.onHand % perCarton;
-                    const s =
-                      r.onHand <= 0
-                        ? { label: "Out", cls: "text-destructive", ring: "border-destructive/40" }
-                        : r.onHand <= r.minLevel
-                          ? { label: "Low", cls: "text-warning", ring: "border-warning/40" }
-                          : { label: "In stock", cls: "text-success", ring: "border-border" };
-                    return (
-                      <div key={r.id} className={cn("rounded-xl border p-3", s.ring)}>
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium leading-tight">{r.product.name}</p>
-                          <span className={cn("shrink-0 text-[10px] font-semibold uppercase", s.cls)}>
-                            {s.label}
-                          </span>
-                        </div>
-                        <p className="mt-2 font-display text-2xl font-bold leading-none">
-                          {formatNumber(cartons)}
-                          <span className="ml-1 text-sm font-medium text-muted-foreground">cartons</span>
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {formatNumber(r.onHand)} pcs
-                          {loose ? ` · ${formatNumber(loose)} loose` : ""}
-                          {r.reserved > 0 ? ` · ${formatNumber(r.reserved)} reserved` : ""}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </Reveal>
+      {/* ── 5 · Today ── */}
+      <TodayMoves a={a} />
 
-      {/* Operational KPIs — counts only, never money. */}
-      <div className="kpi-grid">
-        {tiles.map((t) => (
-          <Link key={t.label} href={t.href} className="transition-transform hover:-translate-y-0.5">
-            <StatCard label={t.label} value={formatNumber(t.count)} icon={t.icon} accent={t.accent} />
-          </Link>
-        ))}
-      </div>
+      {/* ── 6 · This month against last ── */}
+      <MovesMonth a={a} />
 
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        {/* Today's tasks + quick actions */}
-        <div className="space-y-6">
-          <Reveal>
-            <Card className="glass-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ClipboardCheck className="size-4" /> Today&apos;s tasks
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {tasks.length === 0 ? (
-                  <EmptyState icon={CheckCircle2} title="All clear" description="No tasks waiting right now." />
-                ) : (
-                  tasks.map((t) => (
-                    <Link
-                      key={t.label}
-                      href={t.href}
-                      className="flex items-center justify-between rounded-lg border border-border/60 p-3 transition hover:bg-muted/40"
-                    >
-                      <span className="inline-flex items-center gap-2.5 text-sm font-medium">
-                        <t.icon className="size-4 text-muted-foreground" />
-                        {t.label}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
-                          {t.count}
-                        </span>
-                        <ChevronRight className="size-4 text-muted-foreground" />
-                      </span>
-                    </Link>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          </Reveal>
+      {/* ── 7 · Twelve months in and out + what moves fastest ── */}
+      <InAndOut a={a} />
 
-          <Reveal delay={0.08}>
-            <Card className="glass-card">
-              <CardHeader>
-                <CardTitle>Quick actions</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-2.5 sm:grid-cols-2">
-                <Link href="/warehouse/rep-requests" className={buttonVariants()}>
-                  <ClipboardList className="size-4" /> Rep requests
-                </Link>
-                <Link href="/warehouse/orders" className={cn(buttonVariants({ variant: "outline" }))}>
-                  <Truck className="size-4" /> Partner orders
-                </Link>
-                <Link href="/warehouse/receive" className={cn(buttonVariants({ variant: "outline" }))}>
-                  <PackagePlus className="size-4" /> Receive stock
-                </Link>
-                <Link href="/warehouse/transfers" className={cn(buttonVariants({ variant: "outline" }))}>
-                  <ArrowLeftRight className="size-4" /> Transfers
-                </Link>
-                <Link href="/warehouse/returns" className={cn(buttonVariants({ variant: "outline" }))}>
-                  <Undo2 className="size-4" /> Returns
-                </Link>
-                <Link href="/warehouse/inventory" className={cn(buttonVariants({ variant: "outline" }))}>
-                  <Boxes className="size-4" /> Inventory
-                </Link>
-              </CardContent>
-            </Card>
-          </Reveal>
-        </div>
+      {/* ── 8 · Who is waiting on the warehouse ── */}
+      <Queues
+        reps={repQueue.map((r) => ({ id: r.id, code: r.code, status: r.status, rep: r.rep.name, pieces: sum(r.items), since: r.status === "READY" ? (r.preparedAt ?? r.createdAt) : r.createdAt }))}
+        orders={orderQueue.map((o) => ({ id: o.id, code: o.code, partner: o.requester.name, pieces: sum(o.items), since: o.createdAt }))}
+      />
 
-        {/* Recent activity */}
-        <Reveal delay={0.12}>
-          <Card className="glass-card">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ActivityIcon className="size-4" /> Recent activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {activity.length === 0 ? (
-                <EmptyState icon={Boxes} title="No activity yet" description="Stock movements will show here." />
-              ) : (
-                <ol className="relative space-y-4 pl-5">
-                  <span className="absolute left-[5px] top-1 h-[calc(100%-0.5rem)] w-px bg-border" />
-                  {activity.map((e) => (
-                    <li key={e.id} className="relative">
-                      <span className="absolute -left-5 top-1 size-2.5 rounded-full bg-primary/70" />
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-medium">{e.label}</p>
-                          <p className="text-xs text-muted-foreground">{e.sub}</p>
-                          <p className="text-[11px] text-muted-foreground">{timeAgo(e.time)}</p>
-                        </div>
-                        {e.status && <StatusBadge status={e.status} className="shrink-0" />}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </CardContent>
-          </Card>
-        </Reveal>
-      </div>
+      {/* ── 9 · The last 30 days ── */}
+      <MovesDaily a={a} />
 
+      {/* ── 10 · Recent activity ── */}
+      <WarehouseActivity rows={activity} />
     </div>
   );
 }

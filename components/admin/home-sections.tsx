@@ -75,9 +75,9 @@ export function Empty({ children }: { children: React.ReactNode }) {
 // Three fixed columns on a computer (total · ring · list) so every figure sits
 // next to its own label, however wide the screen (Nino, 21 Dec 2026).
 
-export type RingPart = { key: string; label: string; value: number; color: string; icon?: LucideIcon; tone?: string };
+export type RingPart = { key: string; label: string; value: number; color: string; icon?: LucideIcon; tone?: string; /** shown instead of the formatted value */ display?: string };
 
-function Ring({ parts, center, sub }: { parts: RingPart[]; center: string; sub: string }) {
+function Ring({ parts, center, format }: { parts: RingPart[]; center?: { value: string; label: string }; format: (n: number) => string }) {
   const total = parts.reduce((n, p) => n + Math.max(0, p.value), 0);
   const size = 136;
   const th = 15;
@@ -96,32 +96,37 @@ function Ring({ parts, center, sub }: { parts: RingPart[]; center: string; sub: 
             const el = (
               <circle key={p.key} cx={size / 2} cy={size / 2} r={rad} fill="none" stroke={p.color} strokeWidth={th}
                 strokeDasharray={`${Math.max(0, len - gap)} ${circ - Math.max(0, len - gap)}`} strokeDashoffset={-off}>
-                <title>{`${p.label}: ${formatCurrency(p.value)}`}</title>
+                <title>{`${p.label}: ${p.display ?? format(p.value)}`}</title>
               </circle>
             );
             off += len;
             return el;
           })}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-        <span className="font-display text-lg font-bold leading-none tabular-nums sm:text-xl">{center}</span>
-        <span className="mt-1 text-[10px] leading-tight text-muted-foreground">{sub}</span>
-      </div>
+      {center && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+          <span className="font-display text-lg font-bold leading-none tabular-nums sm:text-xl">{center.value}</span>
+          <span className="mt-1 text-[10px] leading-tight text-muted-foreground">{center.label}</span>
+        </div>
+      )}
     </div>
   );
 }
 
 export function RingCard({
-  href, title, value, valueTone, sub, center, parts, facts,
+  href, title, value, valueTone, sub, center, parts, facts, format = formatCurrency,
 }: {
   href: string;
   title: string;
   value: string;
   valueTone?: string;
   sub: string;
-  center: { value: string; label: string };
+  /** One figure worth reading in the ring's middle, or nothing. */
+  center?: { value: string; label: string };
   parts: RingPart[];
   facts?: { label: string; value: string; tone?: string }[];
+  /** How the parts' values read; money by default. */
+  format?: (n: number) => string;
 }) {
   const total = parts.reduce((n, p) => n + Math.max(0, p.value), 0);
   return (
@@ -138,7 +143,7 @@ export function RingCard({
         </div>
 
         <div className="flex min-w-0 items-center gap-4 sm:gap-6 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-          <Ring parts={parts} center={center.value} sub={center.label} />
+          <Ring parts={parts} center={center} format={format} />
           <div className="min-w-0 max-w-md flex-1 space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-border/60">
             {parts.map((p) => (
               <div key={p.key} className="flex items-center gap-2.5 sm:py-2">
@@ -150,7 +155,7 @@ export function RingCard({
                 <span className={cn("size-2.5 shrink-0 rounded-full", p.icon && "sm:hidden")} style={{ background: p.color }} />
                 <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
                   <p className="truncate text-[12px] text-muted-foreground sm:flex-1 sm:text-[13px]">{p.label}</p>
-                  <p className={cn("text-[13px] font-semibold tabular-nums sm:shrink-0", p.value < 0 && "text-destructive", p.tone)}>{formatCurrency(p.value)}</p>
+                  <p className={cn("text-[13px] font-semibold tabular-nums sm:shrink-0", p.value < 0 && "text-destructive", p.tone)}>{p.display ?? format(p.value)}</p>
                 </div>
                 <span className="hidden w-9 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground sm:block">
                   {p.value > 0 && total > 0 ? `${Math.round((p.value / total) * 100)}%` : "—"}
@@ -191,6 +196,10 @@ export function AccountsCard({
 }) {
   const linked = accounts.reduce((n, a) => n + a.balance, 0);
   const rest = total - linked; // money older than account tracking, or not linked to one
+  // The middle of the ring: how much of the money sits safely in the bank.
+  const positive = accounts.reduce((n, a) => n + Math.max(0, a.balance), 0) + Math.max(0, rest);
+  const bank = accounts.filter((a) => a.type === "BANK").reduce((n, a) => n + Math.max(0, a.balance), 0);
+  const inBank = positive > 0 ? { value: `${Math.round((bank / positive) * 100)}%`, label: "in the bank" } : undefined;
   const parts: RingPart[] = [
     ...accounts.map((a) => ({ key: a.id, label: a.name, value: a.balance, ...(ACCOUNT_LOOK[a.type] ?? { icon: Wallet, color: "hsl(var(--muted-foreground))" }) })),
     ...(Math.abs(rest) >= 1 ? [{ key: "rest", label: "Not linked to an account", value: rest, icon: Wallet, color: "hsl(var(--muted-foreground) / 0.5)" }] : []),
@@ -202,7 +211,7 @@ export function AccountsCard({
       value={formatCurrency(total)}
       valueTone={total < 0 ? "text-destructive" : undefined}
       sub="everything in minus everything out"
-      center={{ value: String(accounts.length), label: accounts.length === 1 ? "account" : "accounts" }}
+      center={inBank}
       parts={parts}
     />
   );

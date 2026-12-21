@@ -33,7 +33,7 @@ export function CashInHand({
       title="Cash in hand"
       value={formatCurrency(cash.total)}
       sub={cash.total > 0 ? "received in cash, not yet banked" : "Everything received in cash has been banked"}
-      center={{ value: formatNumber(cash.count), label: cash.count === 1 ? "payment to bank" : "payments to bank" }}
+      center={cash.count > 0 ? { value: formatNumber(cash.count), label: cash.count === 1 ? "payment not banked" : "payments not banked" } : undefined}
       parts={[
         { key: "today", label: "Received today", value: Math.max(0, cash.today), color: "hsl(var(--success))" },
         { key: "week", label: "Earlier this week", value: Math.max(0, cash.week - cash.today), color: BANKED },
