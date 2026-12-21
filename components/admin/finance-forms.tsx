@@ -170,7 +170,7 @@ export function AddExpenseButton({
                     value={it.vendor}
                     onChange={(e) => patch(it.key, { vendor: e.target.value })}
                     className="mt-2"
-                    placeholder="Vendor / payee — who was paid (optional)"
+                    placeholder="Paid to (optional)"
                   />
                 </div>
               ))}

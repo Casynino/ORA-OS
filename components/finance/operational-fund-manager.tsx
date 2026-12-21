@@ -848,7 +848,7 @@ function SpendModal({ balance, onClose }: { balance: number; onClose: () => void
                   </button>
                 )}
               </div>
-              <Input value={it.vendor ?? ""} onChange={(e) => patch(it.key, { vendor: e.target.value })} placeholder="Vendor / payee — who was paid (optional)" className="h-9" />
+              <Input value={it.vendor ?? ""} onChange={(e) => patch(it.key, { vendor: e.target.value })} placeholder="Paid to (optional)" className="h-9" />
             </div>
           ))}
           <Button size="sm" variant="outline" onClick={addItem}>

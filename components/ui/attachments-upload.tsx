@@ -204,7 +204,7 @@ export function AttachmentsUpload({
       )}
 
       {!full && (
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
+        <label className="flex cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-lg border border-dashed border-border px-3 py-3 text-center text-sm font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
           {uploading > 0 ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
           {uploading > 0
             ? `Uploading ${uploading} file${uploading === 1 ? "" : "s"}…`
@@ -212,7 +212,7 @@ export function AttachmentsUpload({
               ? "Add more files"
               : label}
           {uploading === 0 && hint && (
-            <span className="text-xs text-muted-foreground/70">· {hint}</span>
+            <span className="basis-full text-xs font-normal text-muted-foreground/70 sm:basis-auto">{hint}</span>
           )}
           <input
             ref={inputRef}

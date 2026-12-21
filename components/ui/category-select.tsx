@@ -88,7 +88,7 @@ export function CategorySelect({
     <div>
       {label ? <Label>{label}</Label> : null}
       <Select value={selectedValue} onChange={(e) => handleSelect(e.target.value)} className={label ? "mt-1.5" : ""}>
-        {selectedValue === "" && <option value="" disabled>Select a category</option>}
+        {selectedValue === "" && <option value="" disabled>Category</option>}
         {groups.map((g) => (
           <optgroup key={g} label={g}>
             {opts

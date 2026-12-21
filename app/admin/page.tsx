@@ -10,18 +10,15 @@ import {
   getCustomerIntelligence,
 } from "@/lib/services/intelligence";
 import { getAdminAnalysis } from "@/lib/services/admin-analysis";
-import { EXEC_ACTIONS, OperationsStatus, ProductPerformance } from "@/components/admin/ceo-overview";
+import { OperationsStatus, ProductPerformance } from "@/components/admin/ceo-overview";
 import { AttentionCenter, type AttnItem } from "@/components/admin/attention-center";
-import { ActionPills } from "@/components/ui/action-pills";
 import { HumanActivityFeed, CustomerIntelligencePanel } from "@/components/admin/command-sections";
 import {
   AccountsCard, TodayBusiness, MonthAgainst, ShapeOfBusiness, MoneyAndCredit, SpendAndUnits,
   InventoryCard, TrendAndLeaders,
 } from "@/components/admin/home-sections";
 import { PeriodStrip } from "@/components/admin/home-charts";
-import { AddExpenseButton, IssueFundsButton, AddCapitalButton } from "@/components/admin/finance-forms";
 import { getSelectableAccounts } from "@/lib/services/accounts";
-import { getSelectableCategories } from "@/lib/services/categories";
 import { getPendingExpenseClaimStats } from "@/lib/services/expense-claims";
 import { DashboardHero } from "@/components/ui/dashboard-hero";
 import { formatCurrency, timeAgo } from "@/lib/utils";
@@ -31,7 +28,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminCommandCenter() {
   const me = await requireRole("ADMIN");
 
-  const [d, fin, collections, customers, analysis, opFund, accounts, categories, fundCategories, expenseClaimStats, pettyPendingAgg, pendingSaleGroups, pendingCollAgg, lastPaidPayroll, meUser] =
+  const [d, fin, collections, customers, analysis, opFund, accounts, expenseClaimStats, pettyPendingAgg, pendingSaleGroups, pendingCollAgg, lastPaidPayroll, meUser] =
     await Promise.all([
       getCommandCenter(),
       getFinanceOverview("month"),
@@ -40,9 +37,6 @@ export default async function AdminCommandCenter() {
       getAdminAnalysis(),
       getOperationalFund(),
       getSelectableAccounts(),
-      getSelectableCategories(),
-      // Issuing funds uses the Operational-Fund list, not the full expense list.
-      getSelectableCategories("operational"),
       // Finance-recorded completed expenses awaiting CEO review + allocation.
       getPendingExpenseClaimStats(),
       prisma.pettyCashRequest.aggregate({ _count: true, _sum: { amount: true }, where: { status: "PENDING" } }),
@@ -110,20 +104,7 @@ export default async function AdminCommandCenter() {
         picture="pink"
       />
 
-      {/* ── 2 · Shortcuts: the money actions open a form, the rest go to a page ── */}
-      <ActionPills
-        leadTiles={3}
-        lead={
-          <>
-            <AddExpenseButton accounts={accounts} categories={categories} label="Record expense" short="Expense" look="action" />
-            <IssueFundsButton accounts={accounts} categories={fundCategories} label="Issue funds" short="Funds" look="action" />
-            <AddCapitalButton accounts={accounts} label="Add capital" short="Capital" look="action" />
-          </>
-        }
-        items={EXEC_ACTIONS}
-      />
-
-      {/* ── 3 · Needs your attention — one quiet box, one line per item ── */}
+      {/* ── 2 · Needs your attention — one quiet box, one line per item ── */}
       <AttentionCenter items={attnItems} />
 
       {/* ── 4 · The money: what is available and where it sits ── */}
