@@ -33,7 +33,7 @@ export function CashInHand({
       title="Cash in hand"
       value={formatCurrency(cash.total)}
       sub={cash.total > 0 ? "received in cash, not yet banked" : "Everything received in cash has been banked"}
-      center={cash.count > 0 ? { value: formatNumber(cash.count), label: cash.count === 1 ? "payment not banked" : "payments not banked" } : undefined}
+      center={cash.count > 0 ? { value: formatNumber(cash.count), label: "not banked" } : undefined}
       parts={[
         { key: "today", label: "Received today", value: Math.max(0, cash.today), color: "hsl(var(--success))" },
         { key: "week", label: "Earlier this week", value: Math.max(0, cash.week - cash.today), color: BANKED },
@@ -69,9 +69,9 @@ export function TodayMoney({ a }: { a: AdminAnalysis }) {
         )}
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile label="Collected" value={formatCurrency(t.moneyIn)} icon={ArrowDownLeft} tone="success" hint="customer money confirmed" href="/finance/payments" />
+        <Tile label="Collected" value={formatCurrency(t.moneyIn)} icon={ArrowDownLeft} tone="success" hint="money confirmed" href="/finance/payments" />
         <Tile label="Banked" value={formatCurrency(t.banked)} icon={Landmark} tone="info" hint="cash taken to the bank" href="/finance/cash" />
-        <Tile label="Sales confirmed" value={formatCurrency(t.revenue)} icon={TrendingUp} tone="primary" hint={t.revenue > 0 ? `cash ${formatCurrency(t.cashRevenue)} · credit ${formatCurrency(t.creditRevenue)}` : "no sales yet today"} href="/finance/sales" />
+        <Tile label="Sales" value={formatCurrency(t.revenue)} icon={TrendingUp} tone="primary" hint={t.revenue > 0 ? `cash ${formatCurrency(t.cashRevenue)} · credit ${formatCurrency(t.creditRevenue)}` : "no sales yet today"} href="/finance/sales" />
         <Tile label="Given on credit" value={formatCurrency(t.creditRevenue)} icon={CreditCard} tone="warning" hint="to collect later" href="/finance/credit" />
         <Tile label="Paid out" value={formatCurrency(t.moneyOut)} icon={ArrowUpRight} tone="danger" hint="expenses recorded" href="/finance/expenses" />
         <Tile label="Units sold" value={formatNumber(t.units)} icon={Package} tone="accent" hint="packs confirmed today" />
@@ -92,7 +92,7 @@ export function FinanceMonth({ a, owed, overdue }: { a: AdminAnalysis; owed: num
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <MonthCard label="Collected" icon={ArrowDownLeft} tone="success" value={formatCurrency(mo.moneyIn)} delta={g.moneyIn} before={formatCurrency(lm.moneyIn)} />
         <MonthCard label="Banked" icon={Landmark} tone="info" value={formatCurrency(mo.banked)} delta={g.banked} before={formatCurrency(lm.banked)} />
-        <MonthCard label="Sales confirmed" icon={TrendingUp} tone="primary" value={formatCurrency(mo.revenue)} delta={g.revenue} before={formatCurrency(lm.revenue)} />
+        <MonthCard label="Sales" icon={TrendingUp} tone="primary" value={formatCurrency(mo.revenue)} delta={g.revenue} before={formatCurrency(lm.revenue)} />
         <MonthCard label="Given on credit" icon={CreditCard} tone="warning" value={formatCurrency(mo.creditRevenue)} delta={g.creditRevenue} before={formatCurrency(lm.creditRevenue)} goodWhenDown />
         <MonthCard label="Expenses" icon={Receipt} tone="warning" value={formatCurrency(mo.opex)} delta={g.opex} before={formatCurrency(lm.opex)} goodWhenDown />
         {/* Not a month's figure: what customers owe right now, so no comparison. */}
