@@ -22,7 +22,9 @@ export function formatCurrency(
   symbol = "TSh",
 ): string {
   if (value == null) return "—";
-  return `${symbol} ${new Intl.NumberFormat("en-US").format(Math.round(value))}`;
+  // A no-break space: "TSh" never ends up on one line and the figure on the
+  // next, in a narrow card, a table cell or a phone tile (Nino, 21 Dec 2026).
+  return `${symbol}\u00A0${new Intl.NumberFormat("en-US").format(Math.round(value))}`;
 }
 
 /**
@@ -36,10 +38,10 @@ export function formatCompactCurrency(
   if (value == null) return "—";
   const n = Math.round(value);
   const abs = Math.abs(n);
-  if (abs >= 1_000_000_000) return `${symbol} ${(n / 1_000_000_000).toFixed(1)}B`;
-  if (abs >= 1_000_000) return `${symbol} ${(n / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${symbol} ${(n / 1_000).toFixed(1)}K`;
-  return `${symbol} ${new Intl.NumberFormat("en-US").format(n)}`;
+  if (abs >= 1_000_000_000) return `${symbol}\u00A0${(n / 1_000_000_000).toFixed(1)}B`;
+  if (abs >= 1_000_000) return `${symbol}\u00A0${(n / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${symbol}\u00A0${(n / 1_000).toFixed(1)}K`;
+  return `${symbol}\u00A0${new Intl.NumberFormat("en-US").format(n)}`;
 }
 
 /** Short, human date — e.g. "25 Jun 2026". */

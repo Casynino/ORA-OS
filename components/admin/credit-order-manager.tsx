@@ -518,7 +518,7 @@ function Stat({
       <p className="text-xs text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-0.5 font-display text-lg font-semibold",
+          "mt-0.5 stat-num font-display font-semibold",
           accent === "success" && "text-success",
           accent === "warning" && "text-warning",
           accent === "destructive" && "text-destructive",

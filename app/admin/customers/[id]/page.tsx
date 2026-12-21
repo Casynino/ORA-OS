@@ -535,7 +535,7 @@ function Tile({
           <Icon className="size-3.5" />
         </span>
       </div>
-      <p className={cn("mt-2 truncate font-display text-lg font-bold tracking-tight", valueClass)}>{value}</p>
+      <p className={cn("mt-2 stat-num font-display font-bold tracking-tight", valueClass)}>{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>}
     </div>
   );

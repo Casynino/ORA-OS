@@ -218,7 +218,7 @@ function Metric({
   return (
     <div>
       <Icon className="mx-auto size-4 text-muted-foreground" />
-      <p className="mt-1 font-display text-lg font-semibold">{value}</p>
+      <p className="mt-1 stat-num font-display font-semibold">{value}</p>
       <p className="text-[11px] text-muted-foreground">{label}</p>
     </div>
   );

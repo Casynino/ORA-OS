@@ -161,14 +161,14 @@ export default async function AdminCommandCenter() {
           <div className="space-y-4">
             <Link href="/admin/finance/operational-fund" className="glass-card block rounded-2xl p-5 transition-colors hover:border-primary/30">
               <h3 className="flex items-center gap-2 font-display font-semibold"><Wallet className="size-4" /> Operational Fund</h3>
-              <p className="mt-2 font-display text-2xl font-bold">{formatCurrency(opFund.balance)}</p>
+              <p className="mt-2 stat-num font-display font-bold">{formatCurrency(opFund.balance)}</p>
               <p className="text-xs text-muted-foreground">{formatCurrency(opFund.funded)} allocated · {formatCurrency(opFund.spent)} spent</p>
             </Link>
             <Link href="/admin/finance/payroll" className="glass-card block rounded-2xl p-5 transition-colors hover:border-primary/30">
               <h3 className="flex items-center gap-2 font-display font-semibold"><Users className="size-4" /> Latest payroll</h3>
               {lastPaidPayroll ? (
                 <>
-                  <p className="mt-2 font-display text-2xl font-bold">{formatCurrency(latestPayrollTotal)}</p>
+                  <p className="mt-2 stat-num font-display font-bold">{formatCurrency(latestPayrollTotal)}</p>
                   <p className="text-xs text-muted-foreground">
                     {lastPaidPayroll.month}/{lastPaidPayroll.year} · {lastPaidPayroll.items.length} paid{lastPaidPayroll.paidAt ? ` · ${timeAgo(lastPaidPayroll.paidAt)}` : ""}
                   </p>

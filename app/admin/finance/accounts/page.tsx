@@ -250,7 +250,7 @@ function LocationTile({
         <span className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
         <Icon className={cn("size-4 shrink-0", accent)} />
       </div>
-      <p className={cn("mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl", value < 0 && "text-destructive")}>{formatCurrency(value)}</p>
+      <p className={cn("mt-2 stat-num font-display font-bold tracking-tight", value < 0 && "text-destructive")}>{formatCurrency(value)}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>}
     </div>
   );

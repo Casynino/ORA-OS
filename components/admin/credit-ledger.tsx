@@ -415,7 +415,7 @@ function Kpi({
         </span>
         <Icon className="size-3.5 text-muted-foreground" />
       </div>
-      <p className={`mt-1 font-display text-lg font-semibold ${tone ?? ""}`}>
+      <p className={`mt-1 stat-num font-display font-semibold ${tone ?? ""}`}>
         {value}
       </p>
       {hint && (

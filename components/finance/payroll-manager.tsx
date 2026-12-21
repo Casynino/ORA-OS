@@ -108,15 +108,15 @@ export function PayrollManager({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Employees</p>
-          <p className="mt-2 font-display text-2xl font-bold">{formatNumber(activeEmployees.length)}</p>
+          <p className="mt-2 stat-num font-display font-bold">{formatNumber(activeEmployees.length)}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Monthly wage bill</p>
-          <p className="mt-2 font-display text-2xl font-bold">{formatCurrency(monthlyWage)}</p>
+          <p className="mt-2 stat-num font-display font-bold">{formatCurrency(monthlyWage)}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Payrolls run</p>
-          <p className="mt-2 font-display text-2xl font-bold">{formatNumber(paidRuns.length)}</p>
+          <p className="mt-2 stat-num font-display font-bold">{formatNumber(paidRuns.length)}</p>
         </div>
       </div>
 

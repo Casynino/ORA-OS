@@ -36,11 +36,11 @@ function Tile({ icon: Icon, label, value, hint, accent }: {
 }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+      <div className="flex items-start justify-between gap-2">
+        <span className="min-w-0 text-[13px] font-medium leading-snug text-muted-foreground">{label}</span>
         <Icon className={cn("size-4 shrink-0", accent)} />
       </div>
-      <p className="mt-2 font-display text-2xl font-bold tracking-tight">{value}</p>
+      <p className="mt-2 stat-num font-display font-bold tracking-tight">{value}</p>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -84,7 +84,7 @@ export function CashDepositsManager({
         <Tile icon={Wallet} label="Cash on hand" value={formatCurrency(onHand.total)} hint="received, not yet banked" accent="text-warning" />
         <Tile icon={Banknote} label="Collected today" value={formatCurrency(onHand.today)} accent="text-success" />
         <Tile icon={CalendarDays} label="This week" value={formatCurrency(onHand.week)} accent="text-info" />
-        <Tile icon={Layers} label="Awaiting deposit" value={formatNumber(onHand.count)} hint="cash collections" accent="text-primary" />
+        <Tile icon={Layers} label="To bank" value={formatNumber(onHand.count)} hint="cash collections" accent="text-primary" />
       </div>
 
       {/* Cash on hand list */}

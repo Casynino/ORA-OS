@@ -123,11 +123,11 @@ function Tile({ icon: Icon, label, value, hint, accent }: {
 }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+      <div className="flex items-start justify-between gap-2">
+        <span className="min-w-0 text-[13px] font-medium leading-snug text-muted-foreground">{label}</span>
         <Icon className={cn("size-4 shrink-0", accent)} />
       </div>
-      <p className="mt-2 font-display text-2xl font-bold tracking-tight">{value}</p>
+      <p className="mt-2 stat-num font-display font-bold tracking-tight">{value}</p>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );

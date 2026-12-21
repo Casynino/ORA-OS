@@ -166,30 +166,30 @@ export default async function FinanceReportsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-xl bg-success/10 p-3.5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 sm:text-center">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-success/10 px-4 py-3 sm:block sm:p-3.5">
                 <p className="text-xs font-medium uppercase tracking-wide text-success">
                   In today
                 </p>
-                <p className="mt-1 font-display text-xl font-bold">
+                <p className="stat-num font-display font-bold sm:mt-1">
                   {formatCurrency(d.today.moneyIn)}
                 </p>
               </div>
-              <div className="rounded-xl bg-destructive/10 p-3.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 sm:block sm:p-3.5">
                 <p className="text-xs font-medium uppercase tracking-wide text-destructive">
                   Out today
                 </p>
-                <p className="mt-1 font-display text-xl font-bold">
+                <p className="stat-num font-display font-bold sm:mt-1">
                   {formatCurrency(d.today.moneyOut)}
                 </p>
               </div>
-              <div className="rounded-xl bg-primary/10 p-3.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-primary/10 px-4 py-3 sm:block sm:p-3.5">
                 <p className="text-xs font-medium uppercase tracking-wide text-primary">
                   Net today
                 </p>
                 <p
                   className={cn(
-                    "mt-1 font-display text-xl font-bold",
+                    "stat-num font-display font-bold sm:mt-1",
                     d.today.net < 0 && "text-destructive",
                   )}
                 >
@@ -291,8 +291,8 @@ export default async function FinanceReportsPage() {
                 <span className="font-semibold">{formatCurrency(0)}</span>
               </div>
               <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3">
-                <span className="flex items-center gap-2.5 text-sm font-medium">
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Banknote className="size-4" />
                   </span>
                   <span>
@@ -302,7 +302,7 @@ export default async function FinanceReportsPage() {
                     </span>
                   </span>
                 </span>
-                <span className="font-semibold text-muted-foreground">{formatCurrency(pettyCashOpen)}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-muted-foreground">{formatCurrency(pettyCashOpen)}</span>
               </div>
             </div>
             <div className="mt-3 space-y-1.5 rounded-xl border border-border/60 p-4 text-sm">

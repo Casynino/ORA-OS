@@ -464,6 +464,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A figure in a small stat box (ZELab sizing): one line always, small enough
+   for a two-per-row phone tile, bigger on tablets and computers. */
+.stat-num {
+  font-size: 1rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 400px) { .stat-num { font-size: 1.125rem; } }
+@media (min-width: 640px) { .stat-num { font-size: 1.25rem; } }
+@media (min-width: 1280px) { .stat-num { font-size: 1.375rem; } }
+
 .kpi-grid,
 .kpi-grid-2,
 .kpi-grid-5,

@@ -37,7 +37,7 @@ function Stat({
           <Icon className="size-3.5" />
         </span>
       </div>
-      <p className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
+      <p className="mt-2 stat-num font-display font-bold tracking-tight">{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>}
     </div>
   );

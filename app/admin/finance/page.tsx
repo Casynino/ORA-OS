@@ -106,7 +106,7 @@ export default async function AdminFinancePage({
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <Wallet className="size-4 text-primary" /> Business Capital
             </p>
-            <p className={cn("mt-1 font-display text-4xl font-extrabold tracking-tight", capitalDepleted && "text-destructive")}>
+            <p className={cn("mt-1 whitespace-nowrap font-display text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl", capitalDepleted && "text-destructive")}>
               {formatCurrency(businessCapital)}
             </p>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
@@ -169,18 +169,18 @@ export default async function AdminFinancePage({
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
           <h2 className="font-display text-lg font-semibold">Cash flow today</h2>
-          <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl bg-success/10 p-3.5">
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 sm:text-center">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-success/10 px-4 py-3 sm:block sm:p-3.5">
               <p className="text-xs font-medium uppercase tracking-wide text-success">Money in</p>
-              <p className="mt-1 font-display text-xl font-bold">{formatCurrency(d.today.moneyIn)}</p>
+              <p className="stat-num font-display font-bold sm:mt-1">{formatCurrency(d.today.moneyIn)}</p>
             </div>
-            <div className="rounded-xl bg-destructive/10 p-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 sm:block sm:p-3.5">
               <p className="text-xs font-medium uppercase tracking-wide text-destructive">Money out</p>
-              <p className="mt-1 font-display text-xl font-bold">{formatCurrency(d.today.moneyOut)}</p>
+              <p className="stat-num font-display font-bold sm:mt-1">{formatCurrency(d.today.moneyOut)}</p>
             </div>
-            <div className="rounded-xl bg-primary/10 p-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-primary/10 px-4 py-3 sm:block sm:p-3.5">
               <p className="text-xs font-medium uppercase tracking-wide text-primary">Net</p>
-              <p className={cn("mt-1 font-display text-xl font-bold", d.today.net < 0 && "text-destructive")}>
+              <p className={cn("stat-num font-display font-bold sm:mt-1", d.today.net < 0 && "text-destructive")}>
                 {formatCurrency(d.today.net)}
               </p>
             </div>
